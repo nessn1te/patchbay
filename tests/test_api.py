@@ -1,0 +1,80 @@
+import time
+
+from fastapi.testclient import TestClient
+
+from patchbay.api import create_app
+
+
+def wait(c, job_id, timeout=30):
+    end = time.time() + timeout
+    while time.time() < end:
+        j = c.get(f"/v1/jobs/{job_id}").json()
+        if j["state"] not in ("queued", "running"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def test_bed_from_level_uses_training_wording(settings):
+    with TestClient(create_app(settings)) as c:
+        job = c.post("/v1/beds", json={"level": 3, "scene": "rooftop", "duration": 5, "seed": 1}).json()
+        assert job["caption"] == ("ness nite, Ness Nite style, Killing Chiron score, ambient score bed, loopable, instrumental, "
+                                  "level 3 Tell Me, rooftop, 95 BPM, A minor")
+        done = wait(c, job["id"])
+        assert done["state"] == "done"
+        r = c.get(done["output_url"])
+        assert r.status_code == 200 and r.content[:4] == b"RIFF"
+
+
+def test_same_seed_same_take_and_patch_changes_it(settings):
+    with TestClient(create_app(settings)) as c:
+        ids = [c.post("/v1/beds", json={"level": 2, "duration": 4, "seed": 9, "patch": p}).json()["id"]
+               for p in ("chiron", "chiron", None)]
+        a, b, base = (c.get(wait(c, i)["output_url"]).content for i in ids)
+        assert a == b          # same seed, same patch -> same take
+        assert a != base       # the patch changes the sound
+
+
+def test_ab_pairs_share_seed(settings):
+    with TestClient(create_app(settings)) as c:
+        pair = c.post("/v1/beds/ab", json={"level": 5, "duration": 3}).json()
+        assert pair["base"]["request"]["patch"] is None
+        assert pair["base"]["request"]["seed"] == pair["seed"]
+
+
+def test_validation_and_errors(settings):
+    with TestClient(create_app(settings)) as c:
+        assert c.post("/v1/beds", json={"duration": 5}).status_code == 422           # no level or prompt
+        assert c.post("/v1/beds", json={"level": 9}).status_code == 422              # no level 9
+        assert c.post("/v1/beds", json={"level": 1, "patch": "nope"}).status_code == 404
+        assert c.get("/v1/jobs/missing").status_code == 404
+
+
+def test_queue_full_and_cancel(settings):
+    from dataclasses import replace
+
+    s = replace(settings, max_queue=1)
+    with TestClient(create_app(s)) as c:
+        q = c.app.state.queue
+        q._worker.cancel()  # freeze the worker so jobs stay queued
+        first = c.post("/v1/beds", json={"level": 1, "duration": 2}).json()
+        assert first["position"] == 1
+        assert c.post("/v1/beds", json={"level": 1, "duration": 2}).status_code == 429
+        assert c.delete(f"/v1/jobs/{first['id']}").json()["state"] == "cancelled"
+
+
+def test_token_required_when_set(settings):
+    from dataclasses import replace
+
+    with TestClient(create_app(replace(settings, api_token="s3cret"))) as c:
+        assert c.get("/v1/levels").status_code == 401
+        assert c.get("/v1/levels", headers={"Authorization": "Bearer s3cret"}).status_code == 200
+        assert c.get("/healthz").status_code == 200
+
+
+def test_jobs_survive_restart(settings):
+    with TestClient(create_app(settings)) as c:
+        jid = c.post("/v1/beds", json={"level": 4, "duration": 2}).json()["id"]
+        wait(c, jid)
+    with TestClient(create_app(settings)) as c:
+        assert c.get(f"/v1/jobs/{jid}").json()["state"] == "done"

@@ -1,0 +1,174 @@
+"""HTTP API. Apps (a game build tool, a web UI, the MCP server) talk to the models through this.
+
+    POST /v1/beds            queue a sonic bed            -> 202 {job}
+    POST /v1/beds/ab         queue base vs patch, same seed -> 202 {base, patch}
+    POST /v1/images          queue a character image      -> 202 {job}
+    GET  /v1/jobs/{id}       poll a job
+    GET  /v1/jobs/{id}/output  download the WAV/PNG
+    DELETE /v1/jobs/{id}     cancel a queued job
+    GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
+"""
+from __future__ import annotations
+
+import asyncio
+import random
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+
+from . import __version__
+from .backends import AudioSpec, ImageSpec, build_backends
+from .config import Settings, get_settings
+from .jobs import JobQueue, QueueFull
+from .models import BedRequest, ImageRequest
+from .presets import LEVELS, get_level
+
+
+def bed_spec(req: BedRequest, max_seconds: float) -> tuple[AudioSpec, str]:
+    """Turn a request into what the model plays: the caption plus tempo, key and seed."""
+    if req.duration > max_seconds:
+        raise HTTPException(422, f"duration is capped at {max_seconds:g}s on this server")
+    bpm, key = req.bpm, req.key
+    if req.level is not None:
+        lvl = get_level(req.level)
+        caption = lvl.caption(req.scene, req.prompt)
+        bpm, key = bpm or lvl.bpm, key or lvl.key
+    else:
+        caption = req.prompt or ""
+    seed = req.seed if req.seed is not None else random.randrange(2**31)
+    spec = AudioSpec(caption=caption, duration=req.duration, seed=seed, bpm=bpm, key=key,
+                     patch=req.patch, strength=req.strength, steps=req.steps)
+    return spec, caption
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    s = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        backends = build_backends(s)
+        app.state.backends = backends
+        app.state.queue = JobQueue(backends, s.output_dir, s.max_queue)
+        app.state.warm = False
+
+        async def warm() -> None:  # power the synth on without blocking start-up
+            for b in set(backends.values()):
+                await asyncio.to_thread(b.warmup)
+            app.state.warm = True
+
+        warm_task = asyncio.create_task(warm())
+        app.state.queue.start()
+        yield
+        warm_task.cancel()
+        await app.state.queue.stop()
+
+    app = FastAPI(title="patchbay", version=__version__, lifespan=lifespan,
+                  description="Serve LoRA patches (audio beds, character images) through a job queue.")
+
+    def auth(request: Request) -> None:
+        if s.api_token and request.headers.get("authorization") != f"Bearer {s.api_token}":
+            raise HTTPException(401, "Missing or wrong bearer token")
+
+    def q(request: Request) -> JobQueue:
+        return request.app.state.queue
+
+    def base_url(request: Request) -> str:
+        return str(request.base_url).rstrip("/")
+
+    def submit(request: Request, kind: str, body: dict, spec: Any, caption: str | None) -> dict:
+        backend = request.app.state.backends.get(kind)
+        if backend is None:
+            raise HTTPException(503, f"No {kind} backend running here (PATCHBAY_BACKEND={s.backend})")
+        if spec.patch and spec.patch not in backend.list_patches(kind):
+            raise HTTPException(404, f"No {kind} patch {spec.patch!r}. Available: {backend.list_patches(kind)}")
+        try:
+            job = q(request).submit(kind, body, spec, caption)
+        except QueueFull as e:
+            raise HTTPException(429, str(e)) from e
+        return job.public(base_url(request))
+
+    @app.get("/healthz")
+    def healthz(request: Request) -> dict:
+        return {"ok": True, "version": __version__, "warm": request.app.state.warm,
+                "queue_depth": q(request).depth,
+                "backends": {k: b.describe() for k, b in request.app.state.backends.items()}}
+
+    @app.get("/v1/levels", dependencies=[Depends(auth)])
+    def levels() -> list[dict]:
+        return [{"level": l.number, "song": l.song, "bpm": l.bpm, "key": l.key, "scenes": list(l.scenes),
+                 "example_caption": l.caption(l.scenes[0])} for l in LEVELS.values()]
+
+    @app.get("/v1/patches", dependencies=[Depends(auth)])
+    def patches(request: Request) -> dict:
+        return {kind: b.list_patches(kind) for kind, b in request.app.state.backends.items()}
+
+    @app.post("/v1/beds", status_code=202, dependencies=[Depends(auth)])
+    def make_bed(req: BedRequest, request: Request) -> dict:
+        spec, caption = bed_spec(req, s.max_seconds)
+        return submit(request, "audio", req.model_dump(), spec, caption)
+
+    @app.post("/v1/beds/ab", status_code=202, dependencies=[Depends(auth)])
+    def make_bed_ab(req: BedRequest, request: Request) -> dict:
+        """Same caption and seed through the bare synth and through the patch, so you hear only the patch."""
+        if not req.patch:
+            raise HTTPException(422, "Name the patch to compare against the base model")
+        spec, caption = bed_spec(req, s.max_seconds)
+        patched = submit(request, "audio", req.model_dump(), spec, caption)
+        base_req = req.model_copy(update={"patch": None, "seed": spec.seed})
+        base_spec, _ = bed_spec(base_req, s.max_seconds)
+        base = submit(request, "audio", base_req.model_dump(), base_spec, caption)
+        return {"seed": spec.seed, "caption": caption, "base": base, "patch": patched}
+
+    @app.post("/v1/images", status_code=202, dependencies=[Depends(auth)])
+    def make_image(req: ImageRequest, request: Request) -> dict:
+        seed = req.seed if req.seed is not None else random.randrange(2**31)
+        spec = ImageSpec(prompt=req.prompt, seed=seed, width=req.width, height=req.height, steps=req.steps,
+                         guidance=req.guidance, negative_prompt=req.negative_prompt, patch=req.patch,
+                         strength=req.strength)
+        return submit(request, "image", req.model_dump(), spec, req.prompt)
+
+    @app.get("/v1/jobs", dependencies=[Depends(auth)])
+    def list_jobs(request: Request, limit: int = 50) -> list[dict]:
+        return [j.public(base_url(request)) for j in q(request).list(min(max(limit, 1), 500))]
+
+    @app.get("/v1/jobs/{job_id}", dependencies=[Depends(auth)])
+    def get_job(job_id: str, request: Request) -> dict:
+        if job_id not in q(request).jobs:
+            raise HTTPException(404, "No such job")
+        return q(request).view(job_id).public(base_url(request))
+
+    @app.delete("/v1/jobs/{job_id}", dependencies=[Depends(auth)])
+    def cancel_job(job_id: str, request: Request) -> dict:
+        if job_id not in q(request).jobs:
+            raise HTTPException(404, "No such job")
+        return q(request).cancel(job_id).public(base_url(request))
+
+    @app.get("/v1/jobs/{job_id}/output", dependencies=[Depends(auth)])
+    def job_output(job_id: str, request: Request) -> FileResponse:
+        if job_id not in q(request).jobs:
+            raise HTTPException(404, "No such job")
+        path = q(request).output_path(job_id)
+        if path is None or not path.exists():
+            raise HTTPException(409, f"Job is {q(request).jobs[job_id].state.value}, no output yet")
+        media = "audio/wav" if path.suffix == ".wav" else "image/png"
+        return FileResponse(path, media_type=media, filename=f"{job_id}{path.suffix}")
+
+    return app
+
+
+def main() -> None:
+    import argparse
+
+    import uvicorn
+
+    ap = argparse.ArgumentParser(description="Run the patchbay API")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    a = ap.parse_args()
+    uvicorn.run(create_app(), host=a.host, port=a.port)
+
+
+if __name__ == "__main__":
+    main()

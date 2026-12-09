@@ -1,0 +1,72 @@
+"""Request/response shapes shared by the API, the queue and the MCP server."""
+from __future__ import annotations
+
+import time
+import uuid
+from enum import Enum
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class JobState(str, Enum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class BedRequest(BaseModel):
+    """Ask for a sonic bed. Give a level (and optionally a scene), a free prompt, or both."""
+
+    level: int | None = Field(None, ge=1, le=7, description="Killing Chiron level 1-7; sets tempo, key and wording.")
+    scene: str | None = Field(None, max_length=60, description="Place inside the level, e.g. 'rooftop'.")
+    prompt: str | None = Field(None, max_length=400, description="Extra words, or the whole caption if no level.")
+    bpm: int | None = Field(None, ge=40, le=220)
+    key: str | None = Field(None, max_length=20, description="e.g. 'A minor'")
+    duration: float = Field(30.0, gt=0, le=240, description="Seconds of audio.")
+    seed: int | None = Field(None, ge=0, le=2**31 - 1)
+    patch: str | None = Field("chiron", max_length=64, description="LoRA patch name, or null for the bare base model.")
+    strength: float = Field(1.0, ge=0, le=2, description="Patch amount (LoRA scale). 0 = base sound, 1 = as trained.")
+    steps: int = Field(50, ge=1, le=200, description="Diffusion steps (GPU backend).")
+
+    @model_validator(mode="after")
+    def _need_something(self) -> "BedRequest":
+        if self.level is None and not self.prompt:
+            raise ValueError("Give a level, a prompt, or both.")
+        return self
+
+
+class ImageRequest(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=400)
+    negative_prompt: str | None = Field(None, max_length=400)
+    width: int = Field(1024, ge=256, le=1536)
+    height: int = Field(1024, ge=256, le=1536)
+    steps: int = Field(30, ge=1, le=100)
+    guidance: float = Field(6.0, ge=0, le=20)
+    seed: int | None = Field(None, ge=0, le=2**31 - 1)
+    patch: str | None = Field("fyre", max_length=64)
+    strength: float = Field(1.0, ge=0, le=2)
+
+
+class Job(BaseModel):
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
+    kind: Literal["audio", "image"]
+    state: JobState = JobState.queued
+    request: dict[str, Any]
+    caption: str | None = None
+    created_at: float = Field(default_factory=time.time)
+    started_at: float | None = None
+    finished_at: float | None = None
+    output_file: str | None = None
+    meta: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
+    position: int | None = None  # place in line while queued
+
+    def public(self, base_url: str = "") -> dict[str, Any]:
+        d = self.model_dump(mode="json", exclude={"output_file"})
+        d["output_url"] = f"{base_url}/v1/jobs/{self.id}/output" if self.state == JobState.done else None
+        if self.started_at and self.finished_at:
+            d["seconds_taken"] = round(self.finished_at - self.started_at, 2)
+        return d

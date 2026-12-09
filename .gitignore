@@ -1,0 +1,17 @@
+# Private: LoRA weights, training data, songs and generated takes never go in git.
+patches/
+stems/
+outputs/
+patchbay-takes/
+*.wav
+*.mp3
+*.flac
+*.safetensors
+*.ckpt
+*.pt
+*.zip
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+.env
