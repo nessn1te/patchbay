@@ -78,3 +78,21 @@ def test_jobs_survive_restart(settings):
         wait(c, jid)
     with TestClient(create_app(settings)) as c:
         assert c.get(f"/v1/jobs/{jid}").json()["state"] == "done"
+
+
+def test_warmup_failure_shows_on_healthz(settings, monkeypatch):
+    import time as _t
+
+    from patchbay.backends.mock import MockBackend
+
+    def boom(self):
+        raise RuntimeError("no GPU")
+
+    monkeypatch.setattr(MockBackend, "warmup", boom)
+    with TestClient(create_app(settings)) as c:
+        for _ in range(50):
+            h = c.get("/healthz").json()
+            if h["warm_error"]:
+                break
+            _t.sleep(0.02)
+        assert h["ok"] is False and "no GPU" in h["warm_error"] and h["warm"] is False

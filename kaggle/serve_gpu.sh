@@ -10,6 +10,8 @@
 # What it does: installs ACE-Step + patchbay, starts the API with the GPU backend, then plays the demo:
 # one bed per level through the patch, plus a base-vs-patch A/B, all through the same HTTP API.
 set -euo pipefail
+# Jupyter sets MPLBACKEND to its inline backend, which crashes ACE-Step's imports outside a notebook.
+export MPLBACKEND=Agg
 OUT=/kaggle/working/takes; mkdir -p "$OUT"
 exec > >(tee -a "$OUT/serve.log") 2>&1
 echo "== start $(date -u)"
@@ -45,11 +47,13 @@ export PATCHBAY_BACKEND=acestep PATCHBAY_ACESTEP_ROOT=/root/ACE-Step-1.5 \
 nohup /root/ACE-Step-1.5/.venv/bin/patchbay-api --host 127.0.0.1 --port 8000 > "$OUT/api.log" 2>&1 &
 echo "== waiting for the model to load $(date -u)"
 for i in $(seq 1 90); do
-  curl -sf localhost:8000/healthz | grep -q '"warm":true' && break
+  H=$(curl -sf localhost:8000/healthz || true)
+  echo "$H" | grep -q '"warm":true' && break
+  if echo "$H" | grep -q '"warm_error":"'; then echo "model failed to load: $H"; tail -60 "$OUT/api.log"; exit 1; fi
   if ! pgrep -f patchbay-api >/dev/null; then echo "API died:"; tail -40 "$OUT/api.log"; exit 1; fi
   sleep 10
 done
-curl -sf localhost:8000/healthz | grep -q '"warm":true' || { echo "model never loaded"; tail -40 "$OUT/api.log"; exit 1; }
+curl -sf localhost:8000/healthz | grep -q '"warm":true' || { echo "model never loaded"; grep -v healthz "$OUT/api.log" | tail -60; exit 1; }
 
 PATCHBAY_TAKES="$OUT" /root/ACE-Step-1.5/.venv/bin/python /root/patchbay/kaggle/demo_client.py
 # Smaller copies to listen to and share

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import traceback
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -52,11 +53,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.backends = backends
         app.state.queue = JobQueue(backends, s.output_dir, s.max_queue)
         app.state.warm = False
+        app.state.warm_error = None
 
         async def warm() -> None:  # power the synth on without blocking start-up
-            for b in set(backends.values()):
-                await asyncio.to_thread(b.warmup)
-            app.state.warm = True
+            try:
+                for b in set(backends.values()):
+                    await asyncio.to_thread(b.warmup)
+                app.state.warm = True
+            except Exception as e:  # surface it on /healthz instead of dying silently
+                app.state.warm_error = f"{type(e).__name__}: {e}"
+                traceback.print_exc()
 
         warm_task = asyncio.create_task(warm())
         app.state.queue.start()
@@ -91,7 +97,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz")
     def healthz(request: Request) -> dict:
-        return {"ok": True, "version": __version__, "warm": request.app.state.warm,
+        return {"ok": request.app.state.warm_error is None, "version": __version__, "warm": request.app.state.warm,
+                "warm_error": request.app.state.warm_error,
                 "queue_depth": q(request).depth,
                 "backends": {k: b.describe() for k, b in request.app.state.backends.items()}}
 
