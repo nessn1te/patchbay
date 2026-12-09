@@ -1,0 +1,10 @@
+patches
+stems
+outputs
+patchbay-takes
+.git
+.venv
+**/__pycache__
+*.wav
+*.mp3
+*.safetensors

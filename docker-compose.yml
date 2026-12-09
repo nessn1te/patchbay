@@ -1,0 +1,34 @@
+# Local rig: `docker compose up` -> API on :8000, MCP (HTTP) on :8001, both with the mock backend.
+# Real patches go in ./patches/audio/<name>/ and ./patches/image/<name>/ (git-ignored, mounted read-only).
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      PATCHBAY_BACKEND: ${PATCHBAY_BACKEND:-mock}
+      PATCHBAY_API_TOKEN: ${PATCHBAY_API_TOKEN:-}
+    volumes:
+      - ./outputs:/data/outputs
+      - ./patches:/data/patches:ro
+
+  mcp:
+    build: .
+    command: ["patchbay-mcp", "--http", "--host", "0.0.0.0", "--port", "8001"]
+    ports: ["127.0.0.1:8001:8001"]
+    environment:
+      PATCHBAY_API_URL: http://api:8000
+      PATCHBAY_API_TOKEN: ${PATCHBAY_API_TOKEN:-}
+      PATCHBAY_MCP_SAVE_DIR: /data/outputs/takes
+    volumes:
+      - ./outputs:/data/outputs
+    depends_on:
+      api: { condition: service_healthy }
+
+  # One-off media jobs: docker compose run --rm media prep /stems /out --max-seconds 90
+  media:
+    build: .
+    profiles: ["tools"]
+    entrypoint: ["patchbay-media"]
+    volumes:
+      - ${STEMS_DIR:-./stems}:/stems
+      - ./outputs/media:/out

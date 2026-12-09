@@ -1,0 +1,23 @@
+# GPU image: same API with the real ACE-Step (audio) and SDXL (image) backends.
+# Build and run on a machine with an NVIDIA GPU and the NVIDIA container toolkit.
+# On Kaggle, where Docker isn't available, use kaggle/serve_gpu.sh instead (same code, no container).
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git \
+    && rm -rf /var/lib/apt/lists/*
+# ACE-Step 1.5 (MIT). Pin a commit for reproducible builds: --build-arg ACESTEP_REF=<sha>
+ARG ACESTEP_REF=main
+RUN git clone https://github.com/ace-step/ACE-Step-1.5 /opt/ACE-Step-1.5 \
+    && cd /opt/ACE-Step-1.5 && git checkout "$ACESTEP_REF" && pip install --no-cache-dir -e .
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY patchbay ./patchbay
+RUN pip install --no-cache-dir ".[api,mcp,image]"
+
+ENV PATCHBAY_BACKEND=acestep+sdxl \
+    PATCHBAY_ACESTEP_ROOT=/opt/ACE-Step-1.5 \
+    PATCHBAY_OUTPUT_DIR=/data/outputs \
+    PATCHBAY_PATCH_DIR=/data/patches \
+    HF_HOME=/data/hf-cache
+EXPOSE 8000
+CMD ["patchbay-api", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,137 @@
+# patchbay
+
+Serve custom LoRA "patches" to apps and AI agents, plus a batch media pipeline for preparing songs.
+
+Built for **Killing Chiron**, a game by Unusual Assembly with music by Ness Nite. I am training a LoRA on my own
+songs and hand-scored level beds, and patchbay is how the game's tools and AI agents play it: ask for
+"a bed for level 3, rooftop" and get a WAV back.
+
+> Built by Ness Nite directing AI coding agents (Claude). The design, the music and the patches are mine; the
+> agents wrote most of the code under my direction.
+
+## The idea, in studio terms
+
+| Studio | patchbay |
+|---|---|
+| The synth | The base model (ACE-Step 1.5 for audio, SDXL for images) |
+| A patch | A LoRA: a small file of trained settings that gives the synth my sound |
+| The notes you play | The caption, e.g. `level 3 Tell Me, rooftop, 95 BPM, A minor` |
+| Which take you keep | The seed: same seed + same patch = the same take, every time |
+| Wet/dry knob | `strength`: 0 is the bare synth, 1 is the patch as trained |
+| The rack | The **API**: a server with a job queue, packaged in Docker |
+| A MIDI controller for agents | The **MCP server**: tools like `make_bed(level=3)` |
+| The edit + mastering chain | The **media pipeline**: FFmpeg trims, loudness, previews |
+
+```mermaid
+flowchart LR
+  agent["AI agent<br/>(Claude, any MCP client)"] -- "make_bed(level=3)" --> mcp["MCP server<br/>patchbay-mcp"]
+  tool["Game build tool /<br/>web UI / scripts"] -- "POST /v1/beds" --> api
+  mcp -- HTTP --> api["API + job queue<br/>FastAPI, Docker"]
+  api --> q[["queue<br/>(one GPU, one take at a time)"]]
+  q --> b1["ACE-Step 1.5<br/>+ audio patch"]
+  q --> b2["SDXL<br/>+ character patch"]
+  q --> b3["mock synth<br/>(CPU, no weights)"]
+  b1 & b2 & b3 --> out[("WAV / PNG<br/>+ job records")]
+  stems[("songs + lyrics")] --> media["patchbay-media<br/>FFmpeg pipeline"] --> train[("trimmed, loudness-matched<br/>training audio + previews")]
+```
+
+## Three pieces
+
+### 1. API service (`patchbay-api`)
+FastAPI app with an in-process job queue. Requests return `202` with a job id right away; one worker plays
+jobs through the model in order, because a free T4 GPU has room for one model run at a time. Job records are
+written to disk, so finished takes survive restarts.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/beds` | Queue a bed: `{"level": 3, "scene": "rooftop", "duration": 30, "seed": 1234}` |
+| `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
+| `POST /v1/images` | Queue a character image (SDXL + LoRA) |
+| `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
+| `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
+
+Backends are chosen with `PATCHBAY_BACKEND`:
+- `mock` (default): a small numpy synth that makes real, playable beds from the same inputs (tempo, key,
+  seed, patch, strength). It lets anyone run the full stack on a laptop with no GPU and no weights.
+- `acestep`: ACE-Step 1.5 on a CUDA GPU, loading an audio LoRA/LoKr patch.
+- `sdxl`: SDXL with a character LoRA. Combine them: `acestep+sdxl`.
+
+Level presets (`patchbay/presets.py`) write captions in the exact wording the patch was trained on, because a
+patch answers best to the words it learned.
+
+### 2. MCP server (`patchbay-mcp`)
+Wraps the API as agent tools: `list_levels`, `list_patches`, `make_bed`, `compare_patch`, `make_image`,
+`job_status`, `cancel_job`. Tools wait for the queue, then save the file locally and return its path, so an
+agent can hand a person the actual take. Errors come back as readable tool errors
+("No audio patch 'x'. Available: ['chiron']").
+
+Claude Desktop config (`claude_desktop_config.json`):
+```json
+{
+  "mcpServers": {
+    "patchbay": {
+      "command": "patchbay-mcp",
+      "env": { "PATCHBAY_API_URL": "http://127.0.0.1:8000", "PATCHBAY_MCP_SAVE_DIR": "~/Music/patchbay-takes" }
+    }
+  }
+}
+```
+Or run it over HTTP: `patchbay-mcp --http --port 8001` (endpoint `/mcp`).
+
+### 3. Media pipeline (`patchbay-media`)
+Batch prep for a folder of songs (`STEMS/<SONG>/mix.wav`, `song.json` with the BPM, `lyrics.txt` with
+`[Verse]`/`[Chorus]` tags).
+
+```bash
+patchbay-media analyze STEMS                 # draft STEMS/<SONG>/sections.json
+patchbay-media prep STEMS OUT --max-seconds 90   # trimmed WAVs, MP3 previews, report.md
+```
+
+- **Find the repeats.** Cuts the song into half-bar cells on the known tempo, describes each by harmony
+  (chroma) and tone colour (24 bands), and builds a self-similarity matrix. Section edges are novelty peaks;
+  a section is a repeat when it lines up along a diagonal with an earlier one. Output is a song form like
+  `A B C B D E F B C B G`, and a plan that keeps the first pass of each section.
+- **You stay in charge.** `sections.json` is a draft to check by ear. Edit `keep`/`start`/`end`, set
+  `"source": "manual"`, and later runs won't overwrite it.
+- **Splice.** One FFmpeg graph cuts the kept regions and joins them with short crossfades.
+- **Loudness.** Two-pass EBU R128 `loudnorm` in linear mode (default -14 LUFS, -1 dBTP): one gain change, no
+  squashing. If peaks would pass the ceiling, the song stays a little quieter rather than being limited.
+- **Previews.** 30 s MP3 from the first time the most-repeated section plays (usually the hook), with fades.
+
+First run on the 7-song Killing Chiron album (about 30 s on 4 CPU cores): 18.0 min in, 13.4 min out,
+every song within about 2 LU of target and at or under -0.9 dBTP. Why: training on one pass of each section
+instead of three choruses spends the GPU budget on new material.
+
+## Run it
+
+**Laptop, no GPU (mock backend):**
+```bash
+docker compose up --build             # API on :8000, MCP on :8001
+curl -X POST localhost:8000/v1/beds -H 'content-type: application/json' \
+     -d '{"level": 3, "scene": "rooftop", "duration": 30}'
+python kaggle/demo_client.py          # one bed per level + an A/B, saved to ./patchbay-takes
+```
+Without Docker: `pip install -e ".[api,mcp,dev]"`, then `patchbay-api` and `patchbay-mcp`.
+If Docker Hub rate-limits you: `docker build --build-arg BASE=mirror.gcr.io/library/python:3.12-slim .`
+
+**Free GPU (Kaggle):** `kaggle/serve_gpu.sh` installs ACE-Step, mounts the trained patch, starts the API on the
+GPU and runs the same demo client. Run it as "Save Version" so the takes persist. **NVIDIA box:**
+`Dockerfile.gpu`.
+
+**Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
+
+## Tests
+`pytest` (12 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
+beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
+hitting its loudness target.
+
+## Privacy
+LoRA weights, training data, songs and generated takes never go in this repo (`.gitignore` blocks
+`patches/`, `stems/`, `outputs/`, audio and weight files). Patches are mounted read-only at run time.
+
+## Status
+- Mock backend, API, queue, MCP, Docker image and media pipeline: working and tested.
+- ACE-Step and SDXL backends: written against the same calls the training notebooks use; the first GPU run is
+  next, once the audio patch finishes training.
+- Section finding is a heuristic draft (no ML). It is meant to be checked by ear.
