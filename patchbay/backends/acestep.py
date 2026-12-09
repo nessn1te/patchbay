@@ -19,6 +19,8 @@ from typing import Any
 from .base import AudioSpec, Backend
 
 
+NAN_RETRIES = int(os.environ.get("PATCHBAY_NAN_RETRIES", "3"))
+
 class AceStepBackend(Backend):
     name = "acestep"
     kinds = frozenset({"audio"})
@@ -66,18 +68,29 @@ class AceStepBackend(Backend):
         with self._lock:
             self.warmup()
             self._set_patch(spec.patch, spec.strength)
-            params = GenerationParams(
-                caption=spec.caption, lyrics=spec.lyrics, instrumental=spec.lyrics.strip() == "[Instrumental]",
-                bpm=spec.bpm, keyscale=spec.key or "", duration=spec.duration, inference_steps=spec.steps,
-                seed=spec.seed, thinking=False, use_cot_metas=False, use_cot_caption=False, use_cot_language=False,
-            )
-            config = GenerationConfig(batch_size=1, use_random_seed=False, seeds=[spec.seed], audio_format="wav")
-            with tempfile.TemporaryDirectory() as tmp:
-                r = generate_music(self._h, self._llm, params, config, save_dir=tmp)
-                if not r.success or not r.audios:
-                    raise RuntimeError(f"ACE-Step failed: {getattr(r, 'error', r)}")
-                shutil.move(r.audios[0]["path"], out_path)
-        return {"model": self.model, "patch": spec.patch, "strength": spec.strength}
+            # On a T4 in fp16, some seeds produce NaN/Inf latents. Retrying with a nearby seed fixes it,
+            # so try a few and report which seed was actually used.
+            last = None
+            for seed in range(spec.seed, spec.seed + 1 + NAN_RETRIES):
+                params = GenerationParams(
+                    caption=spec.caption, lyrics=spec.lyrics, instrumental=spec.lyrics.strip() == "[Instrumental]",
+                    bpm=spec.bpm, keyscale=spec.key or "", duration=spec.duration, inference_steps=spec.steps,
+                    seed=seed, thinking=False, use_cot_metas=False, use_cot_caption=False, use_cot_language=False,
+                )
+                config = GenerationConfig(batch_size=1, use_random_seed=False, seeds=[seed], audio_format="wav")
+                with tempfile.TemporaryDirectory() as tmp:
+                    r = generate_music(self._h, self._llm, params, config, save_dir=tmp)
+                    if r.success and r.audios:
+                        shutil.move(r.audios[0]["path"], out_path)
+                        break
+                    last = str(getattr(r, "error", r))
+                    if "nan" not in last.lower():
+                        raise RuntimeError(f"ACE-Step failed: {last}")
+                    print(f"[patchbay] seed {seed}: NaN/Inf latents, retrying", flush=True)
+            else:
+                raise RuntimeError(f"ACE-Step failed after {NAN_RETRIES + 1} seeds: {last}")
+        return {"model": self.model, "patch": spec.patch, "strength": spec.strength,
+                "seed_used": seed, "nan_retries": seed - spec.seed}
 
     def describe(self) -> dict[str, Any]:
         return {"backend": self.name, "gpu": True, "model": self.model, "loaded": self._h is not None,

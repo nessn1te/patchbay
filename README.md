@@ -132,6 +132,11 @@ LoRA weights, training data, songs and generated takes never go in this repo (`.
 
 ## Status
 - Mock backend, API, queue, MCP, Docker image and media pipeline: working and tested.
-- ACE-Step and SDXL backends: written against the same calls the training notebooks use; the first GPU run is
-  next, once the audio patch finishes training.
+- ACE-Step backend: first real GPU run done on Kaggle (T4 x2, Dec 9, 2026) with the Run 1b LoKr patch.
+  The demo client made one 30 s bed per level (L1-L7) plus a base-vs-patch A/B pair on the same seed.
+  About 38 s of GPU time per 30 s bed after warmup.
+- Known issue: on a T4 in fp16, some seeds give NaN/Inf latents (forcing float32 did not help). The backend
+  now retries with the next seed (`PATCHBAY_NAN_RETRIES`, default 3) and records `seed_used` in the job.
+  For an A/B, check that both jobs report the same `seed_used`.
+- SDXL backend: written against the same calls as the Fyre training notebook; not yet run through the API.
 - Section finding is a heuristic draft (no ML). It is meant to be checked by ear.
