@@ -25,23 +25,33 @@ uv run acestep-download --model acestep-v15-base --dir /root/checkpoints 2>&1 | 
 if [ -n "${PATCHBAY_GIT_URL:-}" ]; then
   git clone --depth 1 "$PATCHBAY_GIT_URL" /root/patchbay
 else
-  SRC=$(dirname "$(grep -l 'name = "patchbay"' /kaggle/input/*/pyproject.toml /kaggle/input/*/*/pyproject.toml 2>/dev/null | head -1)")
-  cp -r "$SRC" /root/patchbay
+  PYPROJ=$(grep -rl --include=pyproject.toml 'name = "patchbay"' /kaggle/input 2>/dev/null | head -1)
+  [ -n "$PYPROJ" ] || { echo "patchbay code not found under /kaggle/input"; exit 1; }
+  cp -r "$(dirname "$PYPROJ")" /root/patchbay
 fi
-uv pip install -q "/root/patchbay[api,mcp]"
+uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[api,mcp]"
 
 # The patch: first folder under /kaggle/input that has final/ (ACE-Step's saved adapter)
-PATCH_SRC=${PATCH_SRC:-$(dirname "$(find /kaggle/input -type d -name final | head -1)")}
+PATCH_SRC=${PATCH_SRC:-$(dirname "$(find /kaggle/input -type d -name final -not -path '*/patchbay/*' | head -1)")}
+[ -d "$PATCH_SRC/final" ] || { echo "no patch folder with final/ under /kaggle/input"; exit 1; }
 mkdir -p /root/patches/audio && ln -sfn "$PATCH_SRC" /root/patches/audio/chiron
 echo "patch: $PATCH_SRC"; ls /root/patches/audio/chiron
 
 export PATCHBAY_BACKEND=acestep PATCHBAY_ACESTEP_ROOT=/root/ACE-Step-1.5 \
        PATCHBAY_PATCH_DIR=/root/patches PATCHBAY_OUTPUT_DIR=/root/outputs
-nohup uv run patchbay-api --host 127.0.0.1 --port 8000 > "$OUT/api.log" 2>&1 &
+nohup /root/ACE-Step-1.5/.venv/bin/patchbay-api --host 127.0.0.1 --port 8000 > "$OUT/api.log" 2>&1 &
 echo "== waiting for the model to load $(date -u)"
-until curl -sf localhost:8000/healthz | grep -q '"warm":true'; do sleep 10; done
+for i in $(seq 1 90); do
+  curl -sf localhost:8000/healthz | grep -q '"warm":true' && break
+  if ! pgrep -f patchbay-api >/dev/null; then echo "API died:"; tail -40 "$OUT/api.log"; exit 1; fi
+  sleep 10
+done
+curl -sf localhost:8000/healthz | grep -q '"warm":true' || { echo "model never loaded"; tail -40 "$OUT/api.log"; exit 1; }
 
-PATCHBAY_TAKES="$OUT" uv run python /root/patchbay/kaggle/demo_client.py
+PATCHBAY_TAKES="$OUT" /root/ACE-Step-1.5/.venv/bin/python /root/patchbay/kaggle/demo_client.py
+# Smaller copies to listen to and share
+for f in "$OUT"/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+cp /root/outputs/jobs/*.json "$OUT/" 2>/dev/null || true
 echo "== done $(date -u)"; ls -la "$OUT"
 
 # Optional: share the API with the MCP server on your Mac for this session (free, no account):
