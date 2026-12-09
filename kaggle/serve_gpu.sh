@@ -13,6 +13,9 @@ set -euo pipefail
 OUT=/kaggle/working/takes; mkdir -p "$OUT"
 exec > >(tee -a "$OUT/serve.log") 2>&1
 echo "== start $(date -u)"
+if ! nvidia-smi >/dev/null 2>&1; then
+  echo "No GPU found. In the notebook's right panel set Accelerator to GPU T4, then run again."; exit 1
+fi
 
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH=$HOME/.local/bin:$PATH
