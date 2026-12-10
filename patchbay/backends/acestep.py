@@ -20,6 +20,7 @@ from .base import AudioSpec, Backend
 
 
 NAN_RETRIES = int(os.environ.get("PATCHBAY_NAN_RETRIES", "3"))
+DTYPE = os.environ.get("PATCHBAY_ACESTEP_DTYPE", "auto")  # "float32" to stop fp16 NaNs on T4
 
 class AceStepBackend(Backend):
     name = "acestep"
@@ -46,7 +47,19 @@ class AceStepBackend(Backend):
             project_root=str(self.root), config_path=self.model, device=self.device,
             use_flash_attention=False, compile_model=False, offload_to_cpu=True, offload_dit_to_cpu=False,
         )
+        if DTYPE == "float32":
+            self._force_float32()
         print("[patchbay] ACE-Step ready:", status, flush=True)
+
+    def _force_float32(self) -> None:
+        """ACE-Step picks float16 on GPUs without bfloat16 (T4, P100). Long takes through a strong patch then
+        overflow to NaN on most seeds. Full precision is slower but stable, and keeps the seed's sound."""
+        import torch
+
+        h = self._h
+        h.dtype = torch.float32
+        cast = [n for n, m in vars(h).items() if isinstance(m, torch.nn.Module) and m.float() is not None]
+        print("[patchbay] float32:", ", ".join(cast), flush=True)
 
     def _set_patch(self, patch: str | None, strength: float) -> None:
         h = self._h

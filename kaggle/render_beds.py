@@ -39,6 +39,9 @@ def main() -> None:
                 continue
             for scene in lv["scenes"]:
                 name = f"L{lv['level']}-{slug(lv['song'])}-{slug(scene)}-s{SEED}"
+                if (loops / f"{name}.wav").exists():
+                    print(f"  {name}: already rendered, skipping", flush=True)
+                    continue
                 job = c.post("/v1/beds", json={"level": lv["level"], "scene": scene, "duration": SECONDS,
                                                "seed": SEED, "patch": PATCH}).json()
                 jobs.append((name, job))
