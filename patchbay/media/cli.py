@@ -87,6 +87,13 @@ def cmd_prep(a: argparse.Namespace) -> None:
     print("\n".join(lines[-1:]))
 
 
+def cmd_loop(a: argparse.Namespace) -> None:
+    files = sorted(p for src in a.src for p in ([src] if src.is_file() else src.glob("*.wav")))
+    for f in files:
+        secs = render.make_loop(f, a.out / f.name, a.xfade)
+        print(f"{f.name:40s} -> {secs:6.1f}s loop", flush=True)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="patchbay-media", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -109,6 +116,11 @@ def main(argv: list[str] | None = None) -> None:
     pr.add_argument("--reanalyze", action="store_true", help="ignore existing auto plans and re-run analysis")
     pr.add_argument("--jobs", type=int, default=2, help="songs processed in parallel")
     pr.set_defaults(fn=cmd_prep)
+    lp = sub.add_parser("loop", help="make loop-ready copies (tail crossfaded into the head)")
+    lp.add_argument("src", type=Path, nargs="+", help="wav files or folders of wavs")
+    lp.add_argument("--out", type=Path, required=True)
+    lp.add_argument("--xfade", type=float, default=3.0, help="seam crossfade, seconds (default 3)")
+    lp.set_defaults(fn=cmd_loop)
     a = ap.parse_args(argv)
     a.fn(a)
 

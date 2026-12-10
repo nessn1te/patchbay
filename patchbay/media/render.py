@@ -74,3 +74,37 @@ def probe_rate(src: Path) -> int:
 
 def probe_duration(src: Path) -> float:
     return float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)]).stdout)
+
+
+
+def _channels(src: Path) -> int:
+    out = run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels",
+               "-of", "csv=p=0", str(src)]).stdout.strip()
+    return int(out or 1)
+
+
+def make_loop(src: Path, dst: Path, xfade: float = 3.0, codec: str = "pcm_s24le") -> float:
+    """Write a loop-ready copy of `src`: fold the last `xfade` seconds over the first, equal-power.
+
+    The result is `xfade` seconds shorter. Its last sample runs straight into the tail's first sample, which
+    now sits under the head at the top, so playing it on repeat has no click and no gap. Returns its length.
+    """
+    import numpy as np
+
+    sr, ch = probe_rate(src), _channels(src)
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(src), "-f", "f32le", "-acodec", "pcm_f32le",
+                          "-"], capture_output=True, check=True).stdout
+    y = np.frombuffer(raw, "<f4").reshape(-1, ch).astype(np.float64)
+    x = int(round(xfade * sr))
+    if len(y) <= 3 * x:
+        raise ValueError(f"{src.name}: {len(y) / sr:.1f}s is too short for a {xfade:g}s loop crossfade")
+    t = np.linspace(0.0, np.pi / 2, x, endpoint=False)[:, None]
+    head, tail = y[:x], y[-x:]
+    out = np.concatenate([head * np.sin(t) + tail * np.cos(t), y[x:-x]])
+    peak = np.abs(out).max()
+    if peak > 0.98:  # equal-power folds of correlated audio can poke above full scale
+        out *= 0.98 / peak
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "-",
+                    "-c:a", codec, str(dst)], input=out.astype("<f4").tobytes(), check=True)
+    return len(out) / sr

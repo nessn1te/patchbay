@@ -50,7 +50,7 @@ ln -sfn "$PATCH_SRC" /root/patches/audio/chiron
 echo "patches:"; ls -la /root/patches/audio; echo "chiron -> $PATCH_SRC"
 
 export PATCHBAY_BACKEND=acestep PATCHBAY_ACESTEP_ROOT=/root/ACE-Step-1.5 \
-       PATCHBAY_PATCH_DIR=/root/patches PATCHBAY_OUTPUT_DIR=/root/outputs
+       PATCHBAY_PATCH_DIR=/root/patches PATCHBAY_OUTPUT_DIR=/root/outputs PATCHBAY_MAX_SECONDS=${PATCHBAY_MAX_SECONDS:-180}
 nohup /root/ACE-Step-1.5/.venv/bin/patchbay-api --host 127.0.0.1 --port 8000 > "$OUT/api.log" 2>&1 &
 echo "== waiting for the model to load $(date -u)"
 for i in $(seq 1 90); do
@@ -62,9 +62,16 @@ for i in $(seq 1 90); do
 done
 curl -sf localhost:8000/healthz | grep -q '"warm":true' || { echo "model never loaded"; grep -v healthz "$OUT/api.log" | tail -60; exit 1; }
 
-PATCHBAY_TAKES="$OUT" /root/ACE-Step-1.5/.venv/bin/python /root/patchbay/kaggle/demo_client.py
-# Smaller copies to listen to and share
-for f in "$OUT"/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+PY=/root/ACE-Step-1.5/.venv/bin/python
+if [ "${PATCHBAY_JOB:-demo}" = beds ]; then
+  # Full level beds: every scene, one seed, loop-ready. BEDS_SEED / BEDS_SECONDS / BEDS_XFADE / BEDS_LEVELS.
+  BEDS_OUT=/kaggle/working/beds $PY /root/patchbay/kaggle/render_beds.py
+  for f in /kaggle/working/beds/loops/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+else
+  PATCHBAY_TAKES="$OUT" $PY /root/patchbay/kaggle/demo_client.py
+  # Smaller copies to listen to and share
+  for f in "$OUT"/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+fi
 cp /root/outputs/jobs/*.json "$OUT/" 2>/dev/null || true
 echo "== done $(date -u)"; ls -la "$OUT"
 

@@ -72,3 +72,18 @@ def test_max_seconds_caps_length():
                          {"start": 60, "end": 120, "keep": True}]}
     assert kept_regions(plan) == [(0, 30), (60, 120)]
     assert kept_regions(plan, max_seconds=50) == [(0, 30), (60, 80)]
+
+
+def test_loop_is_seamless(tmp_path):
+    import numpy as np
+    from patchbay.backends.mock import render_bed, write_wav
+    from patchbay.media import render
+    from patchbay.media.analyze import decode
+    src, dst = tmp_path / "bed.wav", tmp_path / "loop" / "bed.wav"
+    write_wav(src, render_bed(12.0, 90, "A minor", 7, 0.0))
+    secs = render.make_loop(src, dst, xfade=2.0)
+    assert abs(secs - 10.0) < 0.05
+    y = decode(dst)
+    # Wrapping end -> start should be no bigger a jump than a normal sample-to-sample step.
+    step = np.abs(np.diff(y)).max()
+    assert abs(y[0] - y[-1]) <= step * 1.5
