@@ -12,7 +12,9 @@
 set -euo pipefail
 # Jupyter sets MPLBACKEND to its inline backend, which crashes ACE-Step's imports outside a notebook.
 export MPLBACKEND=Agg
-OUT=/kaggle/working/takes; mkdir -p "$OUT"
+# Works on Colab too: set INPUT_ROOT (where the code + patch folders are) and WORK (where results go).
+INPUT_ROOT=${INPUT_ROOT:-/kaggle/input}; WORK=${WORK:-/kaggle/working}
+OUT=$WORK/takes; mkdir -p "$OUT"
 exec > >(tee -a "$OUT/serve.log") 2>&1
 echo "== start $(date -u)"
 if ! nvidia-smi >/dev/null 2>&1; then
@@ -30,8 +32,8 @@ uv run acestep-download --model acestep-v15-base --dir /root/checkpoints 2>&1 | 
 if [ -n "${PATCHBAY_GIT_URL:-}" ]; then
   git clone --depth 1 "$PATCHBAY_GIT_URL" /root/patchbay
 else
-  PYPROJ=$(grep -rl --include=pyproject.toml 'name = "patchbay"' /kaggle/input 2>/dev/null | head -1)
-  [ -n "$PYPROJ" ] || { echo "patchbay code not found under /kaggle/input"; exit 1; }
+  PYPROJ=$(grep -rl --include=pyproject.toml 'name = "patchbay"' "$INPUT_ROOT" 2>/dev/null | head -1)
+  [ -n "$PYPROJ" ] || { echo "patchbay code not found under $INPUT_ROOT"; exit 1; }
   cp -r "$(dirname "$PYPROJ")" /root/patchbay
 fi
 uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[api,mcp]"
@@ -39,8 +41,8 @@ uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[a
 # Patches: every folder under /kaggle/input with a final/ (Side-Step output) is linked by its folder
 # name (e.g. run1b, run2). "chiron" points at the newest kind: a PEFT LoRA (final/adapter) if there is one.
 mkdir -p /root/patches/audio
-FINALS=$(find /kaggle/input -type d -name final -not -path '*/patchbay/*' | sort)
-[ -n "$FINALS" ] || { echo "no patch folder with final/ under /kaggle/input"; exit 1; }
+FINALS=$(find "$INPUT_ROOT" -type d -name final -not -path '*/patchbay/*' | sort)
+[ -n "$FINALS" ] || { echo "no patch folder with final/ under $INPUT_ROOT"; exit 1; }
 for f in $FINALS; do ln -sfn "$(dirname "$f")" "/root/patches/audio/$(basename "$(dirname "$f")")"; done
 if [ -z "${PATCH_SRC:-}" ]; then
   A=$(for f in $FINALS; do [ -d "$f/adapter" ] && echo "$f"; done | tail -1)
@@ -65,8 +67,8 @@ curl -sf localhost:8000/healthz | grep -q '"warm":true' || { echo "model never l
 PY=/root/ACE-Step-1.5/.venv/bin/python
 if [ "${PATCHBAY_JOB:-demo}" = beds ]; then
   # Full level beds: every scene, one seed, loop-ready. BEDS_SEED / BEDS_SECONDS / BEDS_XFADE / BEDS_LEVELS.
-  BEDS_OUT=/kaggle/working/beds $PY /root/patchbay/kaggle/render_beds.py
-  for f in /kaggle/working/beds/loops/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+  BEDS_OUT=$WORK/beds $PY /root/patchbay/kaggle/render_beds.py
+  for f in $WORK/beds/loops/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
 else
   PATCHBAY_TAKES="$OUT" $PY /root/patchbay/kaggle/demo_client.py
   # Smaller copies to listen to and share
