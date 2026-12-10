@@ -11,6 +11,9 @@ from dataclasses import dataclass
 # Training prepended the custom tag "ness nite" to every caption, then the style words.
 TRIGGER = "ness nite, Ness Nite style"
 BED_TAGS = "Killing Chiron score, ambient score bed, loopable, instrumental"
+# House sound for level beds, from Ness's first listening pass (Dec 9, 2026): several takes came out
+# too happy, and one had drums and harsh highs. Beds should be dark, drumless and soft on top.
+BED_MOOD = "dark, melancholic, brooding, no drums, no percussion, warm low end, soft rolled-off highs"
 
 
 @dataclass(frozen=True)
@@ -22,7 +25,7 @@ class Level:
     scenes: tuple[str, ...]
 
     def caption(self, scene: str | None = None, extra: str | None = None) -> str:
-        parts = [TRIGGER, BED_TAGS, f"level {self.number} {self.song}"]
+        parts = [TRIGGER, BED_TAGS, BED_MOOD, f"level {self.number} {self.song}"]
         if scene:
             parts.append(scene)
         if extra:
