@@ -3,7 +3,7 @@
 #
 # Kaggle notebook setup (GPU T4, Internet on):
 #   Inputs: 1) this repo (as a private Kaggle dataset, or set PATCHBAY_GIT_URL)
-#           2) the trained patch: the "Save Version" output of the training notebook (has a final/ folder)
+#           2) one or more trained patches, each a folder with final/ (LoKr) or final/adapter/ (LoRA)
 #   Cell:   !bash /kaggle/input/<repo-dataset>/kaggle/serve_gpu.sh
 # Run it as "Save Version" so the takes in /kaggle/working/takes survive (draft sessions wipe after idle).
 #
@@ -36,11 +36,18 @@ else
 fi
 uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[api,mcp]"
 
-# The patch: first folder under /kaggle/input that has final/ (ACE-Step's saved adapter)
-PATCH_SRC=${PATCH_SRC:-$(dirname "$(find /kaggle/input -type d -name final -not -path '*/patchbay/*' | head -1)")}
-[ -d "$PATCH_SRC/final" ] || { echo "no patch folder with final/ under /kaggle/input"; exit 1; }
-mkdir -p /root/patches/audio && ln -sfn "$PATCH_SRC" /root/patches/audio/chiron
-echo "patch: $PATCH_SRC"; ls /root/patches/audio/chiron
+# Patches: every folder under /kaggle/input with a final/ (Side-Step output) is linked by its folder
+# name (e.g. run1b, run2). "chiron" points at the newest kind: a PEFT LoRA (final/adapter) if there is one.
+mkdir -p /root/patches/audio
+FINALS=$(find /kaggle/input -type d -name final -not -path '*/patchbay/*' | sort)
+[ -n "$FINALS" ] || { echo "no patch folder with final/ under /kaggle/input"; exit 1; }
+for f in $FINALS; do ln -sfn "$(dirname "$f")" "/root/patches/audio/$(basename "$(dirname "$f")")"; done
+if [ -z "${PATCH_SRC:-}" ]; then
+  A=$(for f in $FINALS; do [ -d "$f/adapter" ] && echo "$f"; done | tail -1)
+  PATCH_SRC=$(dirname "${A:-$(echo "$FINALS" | tail -1)}")
+fi
+ln -sfn "$PATCH_SRC" /root/patches/audio/chiron
+echo "patches:"; ls -la /root/patches/audio; echo "chiron -> $PATCH_SRC"
 
 export PATCHBAY_BACKEND=acestep PATCHBAY_ACESTEP_ROOT=/root/ACE-Step-1.5 \
        PATCHBAY_PATCH_DIR=/root/patches PATCHBAY_OUTPUT_DIR=/root/outputs

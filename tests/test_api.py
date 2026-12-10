@@ -97,3 +97,12 @@ def test_warmup_failure_shows_on_healthz(settings, monkeypatch):
                 break
             _t.sleep(0.02)
         assert h["ok"] is False and "no GPU" in h["warm_error"] and h["warm"] is False
+
+
+def test_patch_path_finds_peft_adapter(tmp_path):
+    from patchbay.backends.mock import MockBackend
+    b = MockBackend(tmp_path)
+    (tmp_path / "audio" / "run2" / "final" / "adapter").mkdir(parents=True)
+    (tmp_path / "audio" / "run1b" / "final").mkdir(parents=True)
+    assert b.patch_path("audio", "run2") == tmp_path / "audio" / "run2" / "final" / "adapter"
+    assert b.patch_path("audio", "run1b") == tmp_path / "audio" / "run1b" / "final"

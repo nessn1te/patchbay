@@ -55,8 +55,11 @@ class Backend(ABC):
         p = self.patch_dir / kind / name
         if not p.is_dir():
             raise PatchNotFound(f"No {kind} patch {name!r}. Available: {self.list_patches(kind) or 'none'}")
-        # ACE-Step saves the usable adapter in a 'final' sub-folder; accept either layout.
-        return p / "final" if (p / "final").is_dir() else p
+        # Side-Step saves a LoKr patch in final/ and a PEFT LoRA in final/adapter/; accept every layout.
+        for sub in (p / "final" / "adapter", p / "final"):
+            if sub.is_dir():
+                return sub
+        return p
 
     def warmup(self) -> None:
         """Load the base model once at start-up (slow on GPU, instant for mock)."""
