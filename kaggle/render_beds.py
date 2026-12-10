@@ -22,6 +22,10 @@ SECONDS = float(os.environ.get("BEDS_SECONDS", "123"))
 XFADE = float(os.environ.get("BEDS_XFADE", "3"))
 PATCH = os.environ.get("BEDS_PATCH", "chiron")
 LEVELS = [int(x) for x in os.environ.get("BEDS_LEVELS", "1,2,3,4,5,6,7").split(",")]
+SCENES = [s.strip() for s in os.environ.get("BEDS_SCENES", "").split(",") if s.strip()]  # empty = all
+# Quality grid: every combination of patch strength and diffusion steps (defaults = one take, as trained).
+STRENGTHS = [float(x) for x in os.environ.get("BEDS_STRENGTHS", "1.0").split(",")]
+STEPS = [int(x) for x in os.environ.get("BEDS_STEPS", "50").split(",")]
 
 
 def slug(s: str) -> str:
@@ -37,13 +41,18 @@ def main() -> None:
         for lv in c.get("/v1/levels").json():
             if lv["level"] not in LEVELS:
                 continue
-            for scene in lv["scenes"]:
+            for scene, strength, steps in ((sc, st, n) for sc in lv["scenes"] for st in STRENGTHS for n in STEPS):
+                if SCENES and scene not in SCENES:
+                    continue
                 name = f"L{lv['level']}-{slug(lv['song'])}-{slug(scene)}-s{SEED}"
+                if len(STRENGTHS) > 1 or len(STEPS) > 1:
+                    name += f"-str{int(round(strength * 100))}-n{steps}"
                 if (loops / f"{name}.wav").exists():
                     print(f"  {name}: already rendered, skipping", flush=True)
                     continue
                 job = c.post("/v1/beds", json={"level": lv["level"], "scene": scene, "duration": SECONDS,
-                                               "seed": SEED, "patch": PATCH}).json()
+                                               "seed": SEED, "patch": PATCH, "strength": strength,
+                                               "steps": steps}).json()
                 jobs.append((name, job))
         print(f"queued {len(jobs)} beds", flush=True)
         report = []
