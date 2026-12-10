@@ -19,6 +19,7 @@ def test_bed_from_level_uses_training_wording(settings):
     with TestClient(create_app(settings)) as c:
         job = c.post("/v1/beds", json={"level": 3, "scene": "rooftop", "duration": 5, "seed": 1}).json()
         assert job["caption"] == ("ness nite, Ness Nite style, Killing Chiron score, ambient score bed, loopable, instrumental, "
+                                  "dark, melancholic, brooding, no drums, no percussion, warm low end, soft rolled-off highs, "
                                   "level 3 Tell Me, rooftop, 95 BPM, A minor")
         done = wait(c, job["id"])
         assert done["state"] == "done"
