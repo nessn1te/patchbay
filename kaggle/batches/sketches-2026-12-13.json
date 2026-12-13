@@ -1,0 +1,330 @@
+[
+  {
+    "name": "L2-likeness-church-s101",
+    "level": 2,
+    "scene": "church",
+    "seed": 101,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-church-s404",
+    "level": 2,
+    "scene": "church",
+    "seed": 404,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-lake-s202",
+    "level": 2,
+    "scene": "lake",
+    "seed": 202,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-lake-s505",
+    "level": 2,
+    "scene": "lake",
+    "seed": 505,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-playplace-s303",
+    "level": 2,
+    "scene": "playplace",
+    "seed": 303,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-playplace-s606",
+    "level": 2,
+    "scene": "playplace",
+    "seed": 606,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L1-wanted-attic-s111-sketch",
+    "level": 1,
+    "scene": "attic",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-attic-s222-sketch",
+    "level": 1,
+    "scene": "attic",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-hallway-s111-sketch",
+    "level": 1,
+    "scene": "hallway",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-hallway-s222-sketch",
+    "level": 1,
+    "scene": "hallway",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-kitchen-s111-sketch",
+    "level": 1,
+    "scene": "kitchen",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-kitchen-s222-sketch",
+    "level": 1,
+    "scene": "kitchen",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-yard-s111-sketch",
+    "level": 1,
+    "scene": "yard",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-yard-s222-sketch",
+    "level": 1,
+    "scene": "yard",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-river-path-s111-sketch",
+    "level": 1,
+    "scene": "river path",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L1-wanted-river-path-s222-sketch",
+    "level": 1,
+    "scene": "river path",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L3-tell-me-basement-s111-sketch",
+    "level": 3,
+    "scene": "basement",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L3-tell-me-basement-s222-sketch",
+    "level": 3,
+    "scene": "basement",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L3-tell-me-rooftop-s111-sketch",
+    "level": 3,
+    "scene": "rooftop",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L3-tell-me-rooftop-s222-sketch",
+    "level": 3,
+    "scene": "rooftop",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L4-martian-hands-desert-s111-sketch",
+    "level": 4,
+    "scene": "desert",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L4-martian-hands-desert-s222-sketch",
+    "level": 4,
+    "scene": "desert",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L4-martian-hands-road-s111-sketch",
+    "level": 4,
+    "scene": "road",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L4-martian-hands-road-s222-sketch",
+    "level": 4,
+    "scene": "road",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L5-haunting-drive-s111-sketch",
+    "level": 5,
+    "scene": "drive",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L5-haunting-drive-s222-sketch",
+    "level": 5,
+    "scene": "drive",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L5-haunting-playground-s111-sketch",
+    "level": 5,
+    "scene": "playground",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L5-haunting-playground-s222-sketch",
+    "level": 5,
+    "scene": "playground",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L6-serial-loop-s111-sketch",
+    "level": 6,
+    "scene": "loop",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L6-serial-loop-s222-sketch",
+    "level": 6,
+    "scene": "loop",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L7-butterfly-moon-beach-s111-sketch",
+    "level": 7,
+    "scene": "beach",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L7-butterfly-moon-beach-s222-sketch",
+    "level": 7,
+    "scene": "beach",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L7-butterfly-moon-bluff-s111-sketch",
+    "level": 7,
+    "scene": "bluff",
+    "seed": 111,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  },
+  {
+    "name": "L7-butterfly-moon-bluff-s222-sketch",
+    "level": 7,
+    "scene": "bluff",
+    "seed": 222,
+    "strength": 0.8,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 33,
+    "loop": false
+  }
+]
