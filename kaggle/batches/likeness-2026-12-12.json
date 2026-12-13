@@ -1,0 +1,50 @@
+[
+  {
+    "name": "L2-likeness-church-s101",
+    "level": 2,
+    "scene": "church",
+    "seed": 101,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-church-s404",
+    "level": 2,
+    "scene": "church",
+    "seed": 404,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-lake-s202",
+    "level": 2,
+    "scene": "lake",
+    "seed": 202,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-lake-s505",
+    "level": 2,
+    "scene": "lake",
+    "seed": 505,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-playplace-s303",
+    "level": 2,
+    "scene": "playplace",
+    "seed": 303,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  },
+  {
+    "name": "L2-likeness-playplace-s606",
+    "level": 2,
+    "scene": "playplace",
+    "seed": 606,
+    "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+    "seconds": 123
+  }
+]
