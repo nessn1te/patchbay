@@ -32,31 +32,48 @@ def slug(s: str) -> str:
     return s.lower().replace(" ", "-")
 
 
+def grid_specs(levels: list[dict]) -> list[dict]:
+    specs = []
+    for lv in levels:
+        if lv["level"] not in LEVELS:
+            continue
+        for scene, strength, steps in ((sc, st, n) for sc in lv["scenes"] for st in STRENGTHS for n in STEPS):
+            if SCENES and scene not in SCENES:
+                continue
+            name = f"L{lv['level']}-{slug(lv['song'])}-{slug(scene)}-s{SEED}"
+            if len(STRENGTHS) > 1 or len(STEPS) > 1:
+                name += f"-str{int(round(strength * 100))}-n{steps}"
+            specs.append({"name": name, "level": lv["level"], "scene": scene, "seed": SEED, "strength": strength,
+                          "steps": steps, "seconds": SECONDS, "loop": True})
+    return specs
+
+
 def main() -> None:
-    raw, loops = OUT / "raw", OUT / "loops"
+    """Grid mode by default; BEDS_BATCH=<file.json> renders a hand-written list instead. Each batch entry:
+    {"name", "level", "scene", "seed", "strength"?, "steps"?, "prompt"? (extra words), "seconds"?, "loop"?}.
+    loop=false makes a quick sketch (saved to sketches/, no seam fold)."""
+    raw, loops, sketches = OUT / "raw", OUT / "loops", OUT / "sketches"
     raw.mkdir(parents=True, exist_ok=True)
     with httpx.Client(base_url=API, timeout=60) as c:
         print("server:", c.get("/healthz").json()["backends"], flush=True)
+        batch = os.environ.get("BEDS_BATCH")
+        specs = json.loads(Path(batch).read_text()) if batch else grid_specs(c.get("/v1/levels").json())
         jobs = []
-        for lv in c.get("/v1/levels").json():
-            if lv["level"] not in LEVELS:
+        for sp in specs:
+            sp = {"strength": 1.0, "steps": 50, "seconds": SECONDS, "loop": True, "prompt": None, **sp}
+            done_dir = loops if sp["loop"] else sketches
+            if (done_dir / f"{sp['name']}.wav").exists():
+                print(f"  {sp['name']}: already rendered, skipping", flush=True)
                 continue
-            for scene, strength, steps in ((sc, st, n) for sc in lv["scenes"] for st in STRENGTHS for n in STEPS):
-                if SCENES and scene not in SCENES:
-                    continue
-                name = f"L{lv['level']}-{slug(lv['song'])}-{slug(scene)}-s{SEED}"
-                if len(STRENGTHS) > 1 or len(STEPS) > 1:
-                    name += f"-str{int(round(strength * 100))}-n{steps}"
-                if (loops / f"{name}.wav").exists():
-                    print(f"  {name}: already rendered, skipping", flush=True)
-                    continue
-                job = c.post("/v1/beds", json={"level": lv["level"], "scene": scene, "duration": SECONDS,
-                                               "seed": SEED, "patch": PATCH, "strength": strength,
-                                               "steps": steps}).json()
-                jobs.append((name, job))
+            body = {"level": sp["level"], "scene": sp["scene"], "duration": sp["seconds"], "seed": sp["seed"],
+                    "patch": PATCH, "strength": sp["strength"], "steps": sp["steps"]}
+            if sp["prompt"]:
+                body["prompt"] = sp["prompt"]
+            jobs.append((sp, c.post("/v1/beds", json=body).json()))
         print(f"queued {len(jobs)} beds", flush=True)
         report = []
-        for name, job in jobs:
+        for sp, job in jobs:
+            name = sp["name"]
             while job["state"] in ("queued", "running"):
                 time.sleep(3)
                 job = c.get(f"/v1/jobs/{job['id']}").json()
@@ -66,11 +83,17 @@ def main() -> None:
                 continue
             wav = raw / f"{name}.wav"
             wav.write_bytes(c.get(f"/v1/jobs/{job['id']}/output").content)
-            secs = make_loop(wav, loops / wav.name, XFADE)
-            seed_used = job["meta"].get("seed_used", SEED)
-            print(f"  {name}  {job.get('seconds_taken')}s GPU  loop {secs:.1f}s  seed {seed_used}", flush=True)
+            if sp["loop"]:
+                secs = make_loop(wav, loops / wav.name, XFADE)
+            else:
+                sketches.mkdir(parents=True, exist_ok=True)
+                (sketches / wav.name).write_bytes(wav.read_bytes())
+                secs = sp["seconds"]
+            seed_used = job["meta"].get("seed_used", sp["seed"])
+            print(f"  {name}  {job.get('seconds_taken')}s GPU  {secs:.1f}s  seed {seed_used}", flush=True)
             report.append({"name": name, "state": "done", "caption": job.get("caption"), "seed_used": seed_used,
-                           "loop_seconds": round(secs, 2), "gpu_seconds": job.get("seconds_taken")})
+                           "strength": sp["strength"], "steps": sp["steps"], "seconds": round(secs, 2),
+                           "loop": sp["loop"], "gpu_seconds": job.get("seconds_taken")})
     (OUT / "beds.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

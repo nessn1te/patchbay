@@ -1,0 +1,92 @@
+[
+ {
+  "name": "L3-tell-me-subway-s777-str80-snowlike",
+  "level": 3,
+  "scene": "subway",
+  "seed": 777,
+  "strength": 0.8,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 123
+ },
+ {
+  "name": "L3-tell-me-subway-s777-str100-snowlike",
+  "level": 3,
+  "scene": "subway",
+  "seed": 777,
+  "strength": 1.0,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 123
+ },
+ {
+  "name": "L4-martian-hands-ship-s777-str80-snowlike",
+  "level": 4,
+  "scene": "ship",
+  "seed": 777,
+  "strength": 0.8,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft, light low end",
+  "seconds": 123
+ },
+ {
+  "name": "L4-martian-hands-ship-s777-str100-snowlike",
+  "level": 4,
+  "scene": "ship",
+  "seed": 777,
+  "strength": 1.0,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft, light low end",
+  "seconds": 123
+ },
+ {
+  "name": "L2-likeness-church-s101-sketch",
+  "level": 2,
+  "scene": "church",
+  "seed": 101,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ },
+ {
+  "name": "L2-likeness-lake-s202-sketch",
+  "level": 2,
+  "scene": "lake",
+  "seed": 202,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ },
+ {
+  "name": "L2-likeness-playplace-s303-sketch",
+  "level": 2,
+  "scene": "playplace",
+  "seed": 303,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ },
+ {
+  "name": "L2-likeness-church-s404-sketch",
+  "level": 2,
+  "scene": "church",
+  "seed": 404,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ },
+ {
+  "name": "L2-likeness-lake-s505-sketch",
+  "level": 2,
+  "scene": "lake",
+  "seed": 505,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ },
+ {
+  "name": "L2-likeness-playplace-s606-sketch",
+  "level": 2,
+  "scene": "playplace",
+  "seed": 606,
+  "prompt": "spacious, sparse, gentle dynamics, quiet, soft",
+  "seconds": 33,
+  "loop": false
+ }
+]
