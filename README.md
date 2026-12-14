@@ -44,7 +44,9 @@ Open the API's address in a browser (e.g. `http://localhost:8000`) for a one-pag
 Every scene's beds in one place: the hand-scored **Original** on top, then each generated take (seed,
 strength, caption words) and your own paint-over, all on one shared playhead. The picked take is starred.
 Flip between them mid-play with the Original / A / B switch or the number keys, so the comparison is always
-in time. "Make more takes like this" opens Generate with the same scene, seed and strength filled in.
+in time. Press **☆ Make this my pick** (or `P`) to star your favorite; it's saved in the library's
+`picks.json`, so rebuilding the library keeps it, and an "in game" badge still marks the take the game uses.
+"Make more takes like this" opens Generate with the same scene, seed and strength filled in.
 
 ### Map
 A read-only top-down view of each Audio Zones map from the game: every zone drawn to scale with its name, its
@@ -88,6 +90,7 @@ written to disk, so finished takes survive restarts.
 | `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
 | `POST /v1/images` | Queue a character image (SDXL or a ComfyUI workflow + LoRA) |
 | `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
+| `PUT /v1/library/scenes/{id}/pick` | Star your favorite take for a scene |
 | `GET /v1/library` | The bed library (scenes, originals, takes, picks, zone maps), if `PATCHBAY_LIBRARY` is set |
 | `POST /v1/beds/preview` | Show the caption, tempo and key a bed request would use, without queueing it |
 | `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
@@ -183,7 +186,7 @@ GPU and runs the same demo client. Run it as "Save Version" so the takes persist
 **Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
 
 ## Tests
-`pytest` (25 tests): bed library and Godot map reading, API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+`pytest` (26 tests): bed library and Godot map reading, API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
 seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
 beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
 hitting its loudness target, the web UI page plus its caption preview, and the ComfyUI backend filling a saved workflow (patch and base)

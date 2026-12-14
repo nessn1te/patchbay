@@ -105,3 +105,23 @@ def test_demo_library_is_served(tmp_path):
         r = c.get(f"/v1/library/files/{take['file']}")
         assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
         assert c.get("/v1/library/files/..%2Flibrary.json").status_code == 404
+
+
+def test_pick_is_saved_beside_the_library_and_survives_rebuilds(tmp_path):
+    root = tmp_path / "lib"
+    root.mkdir()
+    lib_json = {"title": "T", "maps": [], "scenes": [
+        {"id": "l2-church", "pick": "s404", "takes": [{"id": "s101"}, {"id": "s404"}]}]}
+    (root / "library.json").write_text(json.dumps(lib_json))
+    s = Settings(backend="mock", output_dir=tmp_path / "o", patch_dir=tmp_path / "p", library_dir=root)
+    with TestClient(create_app(s)) as c:
+        sc = c.get("/v1/library").json()["scenes"][0]
+        assert (sc["pick"], sc["game"]) == ("s404", "s404")
+        assert c.put("/v1/library/scenes/l2-church/pick", json={"take": "s101"}).json() == {"scene": "l2-church", "pick": "s101"}
+        assert c.put("/v1/library/scenes/l2-church/pick", json={"take": "s999"}).status_code == 404
+        assert c.put("/v1/library/scenes/nope/pick", json={"take": "s101"}).status_code == 404
+        sc = c.get("/v1/library").json()["scenes"][0]
+        assert (sc["pick"], sc["game"]) == ("s101", "s404")
+    # A rebuild rewrites library.json; the pick lives in picks.json and still applies.
+    (root / "library.json").write_text(json.dumps(lib_json))
+    assert Library(root).load()["scenes"][0]["pick"] == "s101"

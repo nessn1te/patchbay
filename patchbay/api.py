@@ -9,6 +9,7 @@
     POST /v1/beds/preview    show the caption, tempo and key a bed request would use (queues nothing)
     GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
     GET  /v1/library         the bed library (scenes, original, takes, pick, zone maps) if PATCHBAY_LIBRARY is set
+    PUT  /v1/library/scenes/{id}/pick  mark your favorite take for a scene (saved in the library's picks.json)
     GET  /v1/library/files/{path}  a library file (MP3, map picture)
     GET  /                   the web UI (patchbay/web/index.html)
 """
@@ -28,7 +29,7 @@ from . import __version__
 from .backends import AudioSpec, ImageSpec, build_backends
 from .config import Settings, get_settings
 from .jobs import JobQueue, QueueFull
-from .models import BedRequest, ImageRequest
+from .models import BedRequest, ImageRequest, PickRequest
 from .library import MEDIA, Library
 from .presets import LEVELS, get_level
 
@@ -189,6 +190,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "No bed library on this server. Build one with `patchbay-library` "
                                      "and start the API with PATCHBAY_LIBRARY=<folder>.")
         return library.load()
+
+    @app.put("/v1/library/scenes/{scene_id}/pick", dependencies=[Depends(auth)])
+    def set_pick(scene_id: str, body: PickRequest) -> dict:
+        if library is None or not library.exists:
+            raise HTTPException(404, "No bed library on this server")
+        try:
+            library.set_pick(scene_id, body.take)
+        except KeyError:
+            raise HTTPException(404, f"No take {body.take!r} in scene {scene_id!r}") from None
+        return {"scene": scene_id, "pick": body.take}
 
     @app.get("/v1/library/files/{rel:path}", dependencies=[Depends(auth)])
     def library_file(rel: str) -> FileResponse:

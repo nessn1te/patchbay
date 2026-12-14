@@ -50,6 +50,10 @@ class ImageRequest(BaseModel):
     strength: float = Field(1.0, ge=0, le=2)
 
 
+class PickRequest(BaseModel):
+    take: str = Field(min_length=1, max_length=64, description="Take id from the library, e.g. s101")
+
+
 class Job(BaseModel):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
     kind: Literal["audio", "image"]
