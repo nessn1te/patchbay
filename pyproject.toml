@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-api = ["fastapi>=0.110", "uvicorn>=0.29"]
+api = ["fastapi>=0.110", "uvicorn>=0.29", "soundfile>=0.12"]
 mcp = ["mcp>=2.3,<3", "httpx>=0.27"]
 # GPU backends. Install inside a CUDA box (Kaggle, Colab, a cloud GPU). ACE-Step itself is installed
 # from its repo (see kaggle/serve_gpu.sh); diffusers covers the SDXL image patch.

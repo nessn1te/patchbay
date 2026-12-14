@@ -108,7 +108,11 @@ def bed_key(stream: str) -> str:
 
 def build(cfg: dict, out: Path, cfg_dir: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    lib = {"title": cfg.get("title", "Library"), "scenes": [], "maps": []}
+    # Paths as the machine that serves the library sees them (the build may run elsewhere, e.g. a VM).
+    frm, to = (cfg.get("path_map") or ["", ""])
+    local = lambda p: (to + str(p)[len(frm):]) if p and frm and str(p).startswith(frm) else (str(p) if p else None)
+    lib = {"title": cfg.get("title", "Library"), "scenes": [], "maps": [],
+           "game_backups": local(cfg.get("game_backups"))}
     stream_to_scene = {}
     for sc in cfg["scenes"]:
         sid = f"l{sc['level']}-{slug(sc['scene'])}"
@@ -116,7 +120,8 @@ def build(cfg: dict, out: Path, cfg_dir: Path) -> dict:
         base = f"audio/{sid}"
         entry = {"id": sid, "level": sc["level"], "song": sc.get("song", ""), "scene": sc["scene"],
                  "bpm": sc.get("bpm"), "key": sc.get("key"), "pick": sc.get("pick"), "notes": sc.get("notes", ""),
-                 "original": None, "human": None, "takes": []}
+                 "original": None, "human": None, "takes": [],
+                 "game_file": local(sc.get("game_file"))}
         if sc.get("original"):
             entry["original"] = add_audio(sc["original"], out, f"{base}/original.mp3", "Hand-scored") or None
         if sc.get("human"):
@@ -124,7 +129,7 @@ def build(cfg: dict, out: Path, cfg_dir: Path) -> dict:
         for t in sc.get("takes", []):
             tid = t.get("id") or f"s{t['seed']}" + (f"-str{round(t['strength'] * 100)}" if t.get("strength") not in (None, 1.0, 0.8) else "")
             meta = {k: t.get(k) for k in ("seed", "strength", "caption", "batch", "steps") if t.get(k) is not None}
-            a = add_audio(t["file"], out, f"{base}/{tid}.mp3", f"Seed {t['seed']}", {"id": tid, "patch": t.get("patch", "chiron"), **meta})
+            a = add_audio(t["file"], out, f"{base}/{tid}.mp3", f"Seed {t['seed']}", {"id": tid, "patch": t.get("patch", "chiron"), "source": local(t["file"]), **meta})
             if a:
                 entry["takes"].append(a)
         for s in [sc.get("stream")] + sc.get("alt_streams", []):

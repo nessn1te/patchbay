@@ -125,3 +125,32 @@ def test_pick_is_saved_beside_the_library_and_survives_rebuilds(tmp_path):
     # A rebuild rewrites library.json; the pick lives in picks.json and still applies.
     (root / "library.json").write_text(json.dumps(lib_json))
     assert Library(root).load()["scenes"][0]["pick"] == "s101"
+
+
+def test_send_to_game_writes_ogg_and_backs_up_the_old_bed(tmp_path):
+    sf = pytest.importorskip("soundfile")
+    import numpy as np
+
+    game = tmp_path / "game" / "beds"
+    game.mkdir(parents=True)
+    (game / "church_scene_bed.ogg").write_bytes(b"old bed")
+    src = tmp_path / "takes" / "church-s101.wav"
+    src.parent.mkdir()
+    sf.write(str(src), np.zeros((8000, 2)), 8000)
+    root = tmp_path / "lib"
+    root.mkdir()
+    (root / "library.json").write_text(json.dumps({"title": "T", "maps": [], "game_backups": str(tmp_path / "backups"),
+        "scenes": [{"id": "l2-church", "pick": "s404", "game_file": str(game / "church_scene_bed.ogg"),
+                    "takes": [{"id": "s101", "source": str(src)}, {"id": "s404", "source": str(tmp_path / "missing.flac")}]}]}))
+    s = Settings(backend="mock", output_dir=tmp_path / "o", patch_dir=tmp_path / "p", library_dir=root)
+    with TestClient(create_app(s)) as c:
+        assert c.get("/v1/library").json()["scenes"][0]["game"] == "s404"
+        r = c.post("/v1/library/scenes/l2-church/send-to-game", json={"take": "s101"}).json()
+        assert r["take"] == "s101" and r["seconds"] == 1.0
+        assert open(r["backup"], "rb").read() == b"old bed"
+        info = sf.info(str(game / "church_scene_bed.ogg"))
+        assert (info.format, info.subtype) == ("OGG", "VORBIS")
+        assert c.get("/v1/library").json()["scenes"][0]["game"] == "s101"
+        assert c.post("/v1/library/scenes/l2-church/send-to-game", json={"take": "s404"}).status_code == 409
+        assert c.post("/v1/library/scenes/l2-church/send-to-game", json={"take": "nope"}).status_code == 404
+    assert [p.name for p in game.iterdir()] == ["church_scene_bed.ogg"]

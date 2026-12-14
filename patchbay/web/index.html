@@ -252,9 +252,13 @@
   .lane.you .tag { background: var(--you); color: #1b0a13; }
   .lane .tl { color: var(--dim); font-size: 14px; margin-top: 5px; }
   .lane .star { color: #ffd34d; margin-left: 6px; }
-  .lane .ingame { margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ok); border: 1px solid #5ee0a055; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
+  .lane .ingame { white-space: nowrap; display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ok); border: 1px solid #5ee0a055; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
   #pb-toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -12px); opacity: 0; transition: .2s; background: #ffd34d; color: #1b1405; font-weight: 700; padding: 10px 18px; border-radius: 999px; pointer-events: none; z-index: 50; }
   #pb-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .gamebtn { display: block; width: 100%; margin-top: 8px; border: 1px solid #5ee0a066; background: transparent; color: var(--ok); border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .gamebtn:hover { background: #5ee0a014; }
+  .gamebtn.armed { background: #ff9a3c; border-color: #ff9a3c; color: #1b1005; }
+  .gamebtn.on { background: var(--ok); color: #06140d; border-color: var(--ok); cursor: default; }
   .pickbtn { display: block; width: 100%; margin-top: 4px; border: 1px solid #ffd34d66; background: transparent; color: #ffd34d; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
   .pickbtn:hover { background: #ffd34d14; }
   .pickbtn.on { background: #ffd34d; color: #1b1405; border-color: #ffd34d; cursor: default; }
@@ -944,10 +948,11 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     if (!r.ok) throw new Error(String(r.status));
     return r;
   }
-  async function put(path, body) {
-    const r = await fetch(path, { method: "PUT", body: JSON.stringify(body),
+  const post = (path, body) => send("POST", path, body), put = (path, body) => send("PUT", path, body);
+  async function send(method, path, body) {
+    const r = await fetch(path, { method, body: JSON.stringify(body),
       headers: { "content-type": "application/json", ...(token() ? { authorization: `Bearer ${token()}` } : {}) } });
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) { let m = String(r.status); try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
     return r.json();
   }
   const urlCache = new Map();
@@ -1096,6 +1101,8 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
       ...rows.map(([k, v]) => el("div", { class: "kv" }, el("span", { text: k }), v)),
       l.kind === "ai" ? el("button", { class: "pickbtn" + (l.pick ? " on" : ""), title: "Shortcut: P", onclick: () => makePick(l) },
         l.pick ? "★ Your pick" : "☆ Make this my pick") : null,
+      l.kind === "ai" && s.can_send ? el("button", { class: "gamebtn" + (l.game ? " on" : ""), onclick: e => sendToGame(l, e.currentTarget) },
+        l.game ? "✓ In the game" : "Put in the game") : null,
       tags.length ? el("div", { class: "wtags" }, tags) : null,
       el("div", { class: "lvlhead", style: "margin:6px 0 0", text: "Notes" }),
       el("div", { class: "note", text: [l.game ? "In the game now." : "", s.notes || ""].filter(Boolean).join(" ") || "No notes yet." }),
@@ -1109,6 +1116,23 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     if (!t) { t = el("div", { id: "pb-toast", role: "status" }); document.body.append(t); }
     t.textContent = msg; t.classList.add("show");
     clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  async function sendToGame(l, btn) {
+    const s = TK.scene; if (!s || l.kind !== "ai" || l.game) return;
+    if (!btn.dataset.armed) {   // two clicks: this writes a file in the game project
+      btn.dataset.armed = "1"; btn.classList.add("armed");
+      btn.textContent = `Replace the ${s.scene} bed in the game? Click again`;
+      setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.classList.remove("armed"); btn.textContent = "Put in the game"; } }, 5000);
+      return;
+    }
+    btn.textContent = "Sending…"; btn.disabled = true;
+    try {
+      await post(`/v1/library/scenes/${encodeURIComponent(s.id)}/send-to-game`, { take: l.id });
+    } catch (e) { toast(`Couldn't put it in the game (${e.message})`); renderInsp(); return; }
+    s.game = l.id;
+    TK.lanes.forEach(x => x.game = x.kind === "ai" && x.id === l.id);
+    renderLanes(); renderInsp();
+    toast(`${l.tag} is in the game now. The old ${s.scene} bed is backed up.`);
   }
   async function makePick(l) {
     const s = TK.scene; if (!s || l.kind !== "ai" || l.pick) return;
@@ -1150,8 +1174,9 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   function zoneAudioKey(z) {
     const b = z.beds.find(b => b.scene); if (!b) return null;
     const s = sceneById(b.scene); if (!s) return null;
-    const pick = s.takes.find(t => t.id === s.pick) || s.takes[0];
-    const alt = s.takes.find(t => t.id !== s.pick);
+    const inGame = s.game || s.pick;   // the map plays what the game plays
+    const pick = s.takes.find(t => t.id === inGame) || s.takes[0];
+    const alt = s.takes.find(t => t.id !== inGame);
     const take = b.alt ? (alt || pick) : pick;
     return take ? { key: `${s.id}:${take.id}`, scene: s, take, alt: b.alt } : null;
   }
@@ -1310,7 +1335,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     const z = MP.map.zones[MP.sel], box = $("#zinsp"); if (!z) return box.replaceChildren(el("div", { class: "small", text: "This map has no zones." }));
     const za = zoneAudioKey(z);
     const rows = [["Bed", za ? za.scene.scene : z.beds.length ? z.beds[0].stream.split("/").pop() : "none"],
-      ["Take", za ? `${za.alt ? "alt take" : "the pick"} · seed ${za.take.seed}` : "–"],
+      ["Take", za ? `${za.alt ? "alt take" : "in game"} · seed ${za.take.seed}` : "–"],
       ["Shape", z.shape === "sphere" ? `circle, ${z.r} m radius` : `box, ${z.w} × ${z.d} m`],
       ["Fade", `${z.fade} m`], ["Priority", String(z.priority)], ["Places", z.places.length ? z.places.join(", ") : "everywhere"]];
     box.replaceChildren(...[el("h2", { class: "big" }, el("span", { text: human(z.name) })),
