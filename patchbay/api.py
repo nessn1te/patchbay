@@ -8,6 +8,8 @@
     DELETE /v1/jobs/{id}     cancel a queued job
     POST /v1/beds/preview    show the caption, tempo and key a bed request would use (queues nothing)
     GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
+    GET  /v1/library         the bed library (scenes, original, takes, pick, zone maps) if PATCHBAY_LIBRARY is set
+    GET  /v1/library/files/{path}  a library file (MP3, map picture)
     GET  /                   the web UI (patchbay/web/index.html)
 """
 from __future__ import annotations
@@ -27,6 +29,7 @@ from .backends import AudioSpec, ImageSpec, build_backends
 from .config import Settings, get_settings
 from .jobs import JobQueue, QueueFull
 from .models import BedRequest, ImageRequest
+from .library import MEDIA, Library
 from .presets import LEVELS, get_level
 
 WEB_UI = Path(__file__).parent / "web" / "index.html"
@@ -177,6 +180,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, f"Job is {q(request).jobs[job_id].state.value}, no output yet")
         media = "audio/wav" if path.suffix == ".wav" else "image/png"
         return FileResponse(path, media_type=media, filename=f"{job_id}{path.suffix}")
+
+    library = Library(s.library_dir) if s.library_dir else None
+
+    @app.get("/v1/library", dependencies=[Depends(auth)])
+    def get_library() -> dict:
+        if library is None or not library.exists:
+            raise HTTPException(404, "No bed library on this server. Build one with `patchbay-library` "
+                                     "and start the API with PATCHBAY_LIBRARY=<folder>.")
+        return library.load()
+
+    @app.get("/v1/library/files/{rel:path}", dependencies=[Depends(auth)])
+    def library_file(rel: str) -> FileResponse:
+        p = library.file(rel) if library else None
+        if p is None:
+            raise HTTPException(404, "No such library file")
+        return FileResponse(p, media_type=MEDIA[p.suffix.lower()])
 
     return app
 
