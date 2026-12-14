@@ -106,3 +106,12 @@ def test_patch_path_finds_peft_adapter(tmp_path):
     (tmp_path / "audio" / "run1b" / "final").mkdir(parents=True)
     assert b.patch_path("audio", "run2") == tmp_path / "audio" / "run2" / "final" / "adapter"
     assert b.patch_path("audio", "run1b") == tmp_path / "audio" / "run1b" / "final"
+
+
+def test_web_ui_and_caption_preview(settings):
+    with TestClient(create_app(settings)) as c:
+        page = c.get("/")
+        assert page.status_code == 200 and "<title>patchbay</title>" in page.text
+        p = c.post("/v1/beds/preview", json={"level": 6, "scene": "snow"}).json()
+        assert p["caption"].endswith("level 6 Serial, snow, 145 BPM") and p["bpm"] == 145
+        assert c.get("/v1/jobs").json() == []  # a preview queues nothing

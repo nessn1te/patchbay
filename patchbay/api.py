@@ -6,7 +6,9 @@
     GET  /v1/jobs/{id}       poll a job
     GET  /v1/jobs/{id}/output  download the WAV/PNG
     DELETE /v1/jobs/{id}     cancel a queued job
+    POST /v1/beds/preview    show the caption, tempo and key a bed request would use (queues nothing)
     GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
+    GET  /                   the web UI (patchbay/web/index.html)
 """
 from __future__ import annotations
 
@@ -14,10 +16,11 @@ import asyncio
 import random
 import traceback
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from . import __version__
 from .backends import AudioSpec, ImageSpec, build_backends
@@ -25,6 +28,8 @@ from .config import Settings, get_settings
 from .jobs import JobQueue, QueueFull
 from .models import BedRequest, ImageRequest
 from .presets import LEVELS, get_level
+
+WEB_UI = Path(__file__).parent / "web" / "index.html"
 
 
 def bed_spec(req: BedRequest, max_seconds: float) -> tuple[AudioSpec, str]:
@@ -95,6 +100,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(429, str(e)) from e
         return job.public(base_url(request))
 
+    @app.get("/", include_in_schema=False)
+    def web_ui() -> HTMLResponse:
+        """The web front end: pick a patch, describe the take, generate, compare base vs patch."""
+        return HTMLResponse(WEB_UI.read_text(encoding="utf-8"))
+
     @app.get("/healthz")
     def healthz(request: Request) -> dict:
         return {"ok": request.app.state.warm_error is None, "version": __version__, "warm": request.app.state.warm,
@@ -115,6 +125,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def make_bed(req: BedRequest, request: Request) -> dict:
         spec, caption = bed_spec(req, s.max_seconds)
         return submit(request, "audio", req.model_dump(), spec, caption)
+
+    @app.post("/v1/beds/preview", dependencies=[Depends(auth)])
+    def preview_bed(req: BedRequest) -> dict:
+        """What the model would be told, without queueing anything (the UI shows this live)."""
+        spec, caption = bed_spec(req.model_copy(update={"seed": req.seed or 0}), s.max_seconds)
+        return {"caption": caption, "bpm": spec.bpm, "key": spec.key, "max_seconds": s.max_seconds}
 
     @app.post("/v1/beds/ab", status_code=202, dependencies=[Depends(auth)])
     def make_bed_ab(req: BedRequest, request: Request) -> dict:

@@ -35,6 +35,21 @@ flowchart LR
   stems[("songs + lyrics")] --> media["patchbay-media<br/>FFmpeg pipeline"] --> train[("trimmed, loudness-matched<br/>training audio + previews")]
 ```
 
+## Web UI
+
+Open the API's address in a browser (e.g. `http://localhost:8000`) for a one-page front end:
+
+1. **Pick a patch** (or "no patch" for the bare model): audio beds or character images.
+2. **Describe the take**: tap a Killing Chiron level and scene, or write your own words. The box underneath
+   shows the exact caption the model will read, with the trained trigger words highlighted.
+3. **Generate**: set the seed (which take) and the strength slider (bare synth to full patch), then queue it.
+   Each take shows its place in line, then renders.
+4. **Compare**: **A / B** plays one seed through the bare model and the patch in sync, with a switch
+   (or the `A`/`B` keys) to flip between them mid-play. Images get a drag-to-wipe compare.
+
+It works the same against the mock backend, so it demos on a laptop with no GPU. It's a single static file
+(`patchbay/web/index.html`, no build step) that only calls the public API.
+
 ## Three pieces
 
 ### 1. API service (`patchbay-api`)
@@ -48,7 +63,9 @@ written to disk, so finished takes survive restarts.
 | `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
 | `POST /v1/images` | Queue a character image (SDXL + LoRA) |
 | `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
+| `POST /v1/beds/preview` | Show the caption, tempo and key a bed request would use, without queueing it |
 | `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
+| `GET /` | The web UI |
 
 Backends are chosen with `PATCHBAY_BACKEND`:
 - `mock` (default): a small numpy synth that makes real, playable beds from the same inputs (tempo, key,
@@ -121,10 +138,10 @@ GPU and runs the same demo client. Run it as "Save Version" so the takes persist
 **Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
 
 ## Tests
-`pytest` (12 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+`pytest` (16 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
 seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
 beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
-hitting its loudness target.
+hitting its loudness target, and the web UI page plus its caption preview.
 
 ## Privacy
 LoRA weights, training data, songs and generated takes never go in this repo (`.gitignore` blocks
