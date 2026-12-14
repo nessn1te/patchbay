@@ -1,0 +1,6 @@
+[
+ {"name": "AB-L6-serial-snow-s777-base",  "level": 6, "scene": "snow", "seed": 777, "strength": 0.0, "seconds": 33, "loop": false},
+ {"name": "AB-L6-serial-snow-s777-lora",  "level": 6, "scene": "snow", "seed": 777, "strength": 1.0, "seconds": 33, "loop": false},
+ {"name": "AB-L5-haunting-town-s777-base", "level": 5, "scene": "town", "seed": 777, "strength": 0.0, "seconds": 33, "loop": false},
+ {"name": "AB-L5-haunting-town-s777-lora", "level": 5, "scene": "town", "seed": 777, "strength": 1.0, "seconds": 33, "loop": false}
+]
