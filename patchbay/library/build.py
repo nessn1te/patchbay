@@ -140,12 +140,19 @@ def build(cfg: dict, out: Path, cfg_dir: Path) -> dict:
                 tail = bed_key(b["stream"])
                 b["scene"] = stream_to_scene.get(tail)
                 b["alt"] = tail.startswith("alt/")
-        bd = m.get("backdrop")
-        if bd and Path(bd["png"]).expanduser().is_file():
-            rel = f"maps/{mp['id']}{Path(bd['png']).suffix}"
+        # One top-down picture per place (a map can cover several linked scenes, e.g. lake + raft).
+        mp["backdrops"] = []
+        for bd in m.get("backdrops") or ([m["backdrop"]] if m.get("backdrop") else []):
+            png = Path(bd["png"]).expanduser()
+            if not png.is_file():
+                continue
+            place = bd.get("place", "")
+            rel = f"maps/{mp['id']}{'__' + slug(place) if place else ''}{png.suffix}"
             (out / "maps").mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(Path(bd["png"]).expanduser(), out / rel)
-            mp["backdrop"] = {"file": rel, **{k: bd[k] for k in ("x_min", "x_max", "z_min", "z_max")}}
+            shutil.copyfile(png, out / rel)
+            mp["backdrops"].append({"place": place, "file": rel, "dim": bd.get("display_dim", 0.15),
+                                    **{k: bd[k] for k in ("x_min", "x_max", "z_min", "z_max")}})
+        mp["backdrop"] = mp["backdrops"][0] if mp["backdrops"] else None
         lib["maps"].append(mp)
     (out / "library.json").write_text(json.dumps(lib, indent=1))
     return lib

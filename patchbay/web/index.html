@@ -285,6 +285,9 @@
   /* map */
   .mp-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
   .mp-head h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+  .place-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .place-chips button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; color: var(--ink, #fff); cursor: pointer; }
+  .place-chips button.on { background: var(--you); border-color: var(--you); color: #15141a; font-weight: 700; }
   .mp-head select { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 15px; }
   .mp { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; }
   @media (max-width: 1100px) { .mp { grid-template-columns: 1fr; } }
@@ -479,6 +482,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   <div class="mp-head">
     <h1>Zone map</h1>
     <select id="map-pick" aria-label="Map"></select>
+    <div class="place-chips" id="place-chips" hidden></div>
     <span class="sub2">Read-only view of your Audio Zones maps. Edit zones in Godot.</span>
   </div>
   <div class="mp">
@@ -1109,7 +1113,8 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   new ResizeObserver(() => TK.scene && drawLanes()).observe($("#lanes"));
 
   // =============================== MAP ===============================
-  const MP = { map: null, sel: 0, mute: new Set(), solo: new Set(), chiron: null, audios: new Map(), gains: [], playing: false, raf: 0 };
+  const BACKDROP_DIM = 0.4;
+  const MP = { map: null, place: "", sel: 0, mute: new Set(), solo: new Set(), chiron: null, audios: new Map(), gains: [], playing: false, raf: 0 };
   function zoneAudioKey(z) {
     const b = z.beds.find(b => b.scene); if (!b) return null;
     const s = sceneById(b.scene); if (!s) return null;
@@ -1118,10 +1123,23 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     const take = b.alt ? (alt || pick) : pick;
     return take ? { key: `${s.id}:${take.id}`, scene: s, take, alt: b.alt } : null;
   }
+  // A map can cover linked scenes (lake + raft, ship + cabin...). Zones tagged with places only play there.
+  const inPlace = z => !MP.place || !z.places.length || z.places.includes(MP.place);
+  function placesOf(m) {
+    const out = [];
+    for (const b of m.backdrops || []) if (b.place && !out.includes(b.place)) out.push(b.place);
+    for (const z of m.zones) for (const p of z.places) if (!out.includes(p)) out.push(p);
+    return out;
+  }
+  function backdropFor(m) {
+    const bs = m.backdrops || (m.backdrop ? [m.backdrop] : []);
+    return bs.find(b => b.place === MP.place) || bs.find(b => !b.place) || (MP.place ? null : bs[0]) || null;
+  }
   function boundsFor(m) {
-    if (m.backdrop) return [m.backdrop.x_min, m.backdrop.z_min, m.backdrop.x_max, m.backdrop.z_max];
+    const bd = backdropFor(m);
+    if (bd) return [bd.x_min, bd.z_min, bd.x_max, bd.z_max];
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const z of m.zones) {
+    for (const z of m.zones.filter(inPlace)) {
       const e = z.shape === "sphere" ? z.r + z.fade : Math.hypot(z.w, z.d) / 2;
       x0 = Math.min(x0, z.x - e); x1 = Math.max(x1, z.x + e); z0 = Math.min(z0, z.z - e); z1 = Math.max(z1, z.z + e);
     }
@@ -1141,7 +1159,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   }
   function mix() {
     const m = MP.map, [px, pz] = MP.chiron;
-    const raw = m.zones.map(z => weight(z, px, pz));
+    const raw = m.zones.map(z => inPlace(z) ? weight(z, px, pz) : 0);
     const g = raw.slice(); let left = 1;
     [...new Set(m.zones.map(z => z.priority))].sort((a, b) => b - a).forEach(p => {
       const idx = m.zones.map((z, i) => z.priority === p ? i : -1).filter(i => i >= 0);
@@ -1169,15 +1187,22 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   }
   function pickMap(id) {
     MP.stop(); MP.audios = new Map(); MP.mute.clear(); MP.solo.clear();
-    MP.map = LIB.maps.find(m => m.id === id) || LIB.maps[0]; MP.sel = 0;
+    MP.map = LIB.maps.find(m => m.id === id) || LIB.maps[0];
+    const places = placesOf(MP.map);
+    if (!places.includes(MP.place)) MP.place = places.includes(MP.map.id.split("_")[1]) ? MP.map.id.split("_")[1] : (places[0] || "");
+    $("#place-chips").hidden = places.length < 2;
+    $("#place-chips").replaceChildren(...places.map(p => el("button", { class: p === MP.place ? "on" : "", text: human(p),
+      onclick: () => { MP.place = p; pickMap(MP.map.id); } })));
+    MP.sel = Math.max(0, MP.map.zones.findIndex(inPlace));
     const [x0, z0, x1, z1] = boundsFor(MP.map);
-    const base = MP.map.zones[0] || { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    const base = MP.map.zones[MP.sel] || { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
     MP.chiron = [base.x + 0.01, base.z + 0.01];
     localStorage.setItem("patchbay.map", MP.map.id);
     renderZoneList(); drawMap(); renderZoneInsp();
   }
   function renderZoneList() {
     $("#zone-list").replaceChildren(...MP.map.zones.map((z, i) => {
+      if (!inPlace(z)) return null;
       const za = zoneAudioKey(z), id = z.name;
       const btn = (lab, set) => el("button", { class: "ms" + (set.has(id) ? " on" : ""), "aria-label": `${lab === "M" ? "Mute" : "Solo"} ${human(id)}`,
         onclick: e => { e.stopPropagation(); set.has(id) ? set.delete(id) : set.add(id); renderZoneList(); applyMix(); } }, lab);
@@ -1186,7 +1211,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
         el("div", {}, el("b", { text: human(z.name) }), el("small", { text: za ? `bed: ${za.scene.scene}${za.alt ? " (alt take)" : ""}` : z.beds.length ? "sound effect" : "no bed" }),
           el("div", { class: "zmeter" }, ...Array.from({ length: 8 }, () => el("u")))),
         btn("M", MP.mute), btn("S", MP.solo));
-    }));
+    }).filter(Boolean));
     applyMix();
   }
   function drawMap() {
@@ -1197,16 +1222,20 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     const k = Math.max(W / cw, H / ch);     // metres per screen pixel
     svg.setAttribute("viewBox", `${x0 + W / 2 - (cw * k) / 2} ${z0 + H / 2 - (ch * k) / 2} ${cw * k} ${ch * k}`);
     const kids = [];
-    const bd = MP.map.backdrop;
+    const bd = backdropFor(MP.map);
     $("#nobackdrop").hidden = !!bd;
-    if (bd) kids.push(S("image", { href: `/v1/library/files/${bd.file}`, x: bd.x_min, y: bd.z_min, width: bd.x_max - bd.x_min, height: bd.z_max - bd.z_min,
-      preserveAspectRatio: "none", opacity: "0.85" }));
+    if (bd) {
+      kids.push(S("image", { href: `/v1/library/files/${bd.file}`, x: bd.x_min, y: bd.z_min, width: bd.x_max - bd.x_min, height: bd.z_max - bd.z_min,
+        preserveAspectRatio: "none" }));
+      // The level renders are full brightness (snow and sand are near-white); dim them so the zones read on top.
+      kids.push(S("rect", { x: bd.x_min, y: bd.z_min, width: bd.x_max - bd.x_min, height: bd.z_max - bd.z_min, fill: "#0e0d12", "fill-opacity": String(BACKDROP_DIM), "pointer-events": "none" }));
+    }
     else {
       const vb = svg.viewBox.baseVal; x0 = vb.x; z0 = vb.y; x1 = vb.x + vb.width; z1 = vb.y + vb.height;
       for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) kids.push(S("line", { x1: x, y1: z0, x2: x, y2: z1, stroke: x % 25 ? "#1d1c24" : "#2a2834", "stroke-width": k }));
       for (let z = Math.ceil(z0 / 5) * 5; z <= z1; z += 5) kids.push(S("line", { x1: x0, y1: z, x2: x1, y2: z, stroke: z % 25 ? "#1d1c24" : "#2a2834", "stroke-width": k }));
     }
-    const order = MP.map.zones.map((z, i) => i).sort((a, b) => area(MP.map.zones[b]) - area(MP.map.zones[a]));
+    const order = MP.map.zones.map((z, i) => i).filter(i => inPlace(MP.map.zones[i])).sort((a, b) => area(MP.map.zones[b]) - area(MP.map.zones[a]));
     function area(z) { return z.shape === "sphere" ? Math.PI * z.r * z.r : z.w * z.d; }
     const labels = [];
     for (const i of order) {
