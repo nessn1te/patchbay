@@ -12,7 +12,7 @@ def _env_path(name: str, default: str) -> Path:
 
 @dataclass(frozen=True)
 class Settings:
-    # mock | acestep | sdxl | acestep+sdxl
+    # mock | acestep | sdxl | comfy, or a mix like acestep+comfy
     backend: str = field(default_factory=lambda: os.environ.get("PATCHBAY_BACKEND", "mock"))
     # Where finished WAV/PNG files and job records land.
     output_dir: Path = field(default_factory=lambda: _env_path("PATCHBAY_OUTPUT_DIR", "./outputs"))
@@ -23,6 +23,15 @@ class Settings:
     acestep_model: str = field(default_factory=lambda: os.environ.get("PATCHBAY_ACESTEP_MODEL", "acestep-v15-base"))
     sdxl_model: str = field(
         default_factory=lambda: os.environ.get("PATCHBAY_SDXL_MODEL", "stabilityai/stable-diffusion-xl-base-1.0")
+    )
+    # ComfyUI backend: a local ComfyUI, or Comfy Cloud (https://cloud.comfy.org) when an API key is set.
+    comfy_url: str = field(default_factory=lambda: os.environ.get("PATCHBAY_COMFY_URL", "http://127.0.0.1:8188"))
+    comfy_api_key: str | None = field(default_factory=lambda: os.environ.get("PATCHBAY_COMFY_API_KEY") or None)
+    comfy_workflows: Path = field(
+        default_factory=lambda: _env_path("PATCHBAY_COMFY_WORKFLOWS", str(Path(__file__).parent / "workflows"))
+    )
+    comfy_checkpoint: str = field(
+        default_factory=lambda: os.environ.get("PATCHBAY_COMFY_CHECKPOINT", "sd_xl_base_1.0.safetensors")
     )
     max_queue: int = field(default_factory=lambda: int(os.environ.get("PATCHBAY_MAX_QUEUE", "32")))
     max_seconds: float = field(default_factory=lambda: float(os.environ.get("PATCHBAY_MAX_SECONDS", "120")))

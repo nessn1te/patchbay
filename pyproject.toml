@@ -30,7 +30,7 @@ build-backend = "setuptools.build_meta"
 include = ["patchbay*"]
 
 [tool.setuptools.package-data]
-patchbay = ["web/*.html"]
+patchbay = ["web/*.html", "workflows/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

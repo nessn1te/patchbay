@@ -23,8 +23,12 @@ def build_backends(s: Settings) -> dict[str, Backend]:
             from .sdxl import SDXLBackend
 
             b = SDXLBackend(s.patch_dir, s.sdxl_model)
+        elif n == "comfy":
+            from .comfy import ComfyBackend
+
+            b = ComfyBackend(s.patch_dir, s.comfy_url, s.comfy_api_key, s.comfy_workflows, s.comfy_checkpoint)
         else:
-            raise ValueError(f"Unknown backend {n!r}; use mock, acestep, sdxl or e.g. acestep+sdxl")
+            raise ValueError(f"Unknown backend {n!r}; use mock, acestep, sdxl, comfy or e.g. acestep+comfy")
         for kind in b.kinds:
             out.setdefault(kind, b)
     return out

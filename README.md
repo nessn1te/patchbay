@@ -31,7 +31,8 @@ flowchart LR
   q --> b1["ACE-Step 1.5<br/>+ audio patch"]
   q --> b2["SDXL<br/>+ character patch"]
   q --> b3["mock synth<br/>(CPU, no weights)"]
-  b1 & b2 & b3 --> out[("WAV / PNG<br/>+ job records")]
+  q --> b4["ComfyUI workflow<br/>(local or Comfy Cloud)"]
+  b1 & b2 & b3 & b4 --> out[("WAV / PNG<br/>+ job records")]
   stems[("songs + lyrics")] --> media["patchbay-media<br/>FFmpeg pipeline"] --> train[("trimmed, loudness-matched<br/>training audio + previews")]
 ```
 
@@ -61,7 +62,7 @@ written to disk, so finished takes survive restarts.
 |---|---|
 | `POST /v1/beds` | Queue a bed: `{"level": 3, "scene": "rooftop", "duration": 30, "seed": 1234}` |
 | `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
-| `POST /v1/images` | Queue a character image (SDXL + LoRA) |
+| `POST /v1/images` | Queue a character image (SDXL or a ComfyUI workflow + LoRA) |
 | `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
 | `POST /v1/beds/preview` | Show the caption, tempo and key a bed request would use, without queueing it |
 | `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
@@ -71,7 +72,26 @@ Backends are chosen with `PATCHBAY_BACKEND`:
 - `mock` (default): a small numpy synth that makes real, playable beds from the same inputs (tempo, key,
   seed, patch, strength). It lets anyone run the full stack on a laptop with no GPU and no weights.
 - `acestep`: ACE-Step 1.5 on a CUDA GPU, loading an audio LoRA/LoKr patch.
-- `sdxl`: SDXL with a character LoRA. Combine them: `acestep+sdxl`.
+- `sdxl`: SDXL with a character LoRA.
+- `comfy`: runs a saved **ComfyUI** workflow (see below).
+
+Combine them with `+`, e.g. `acestep+comfy`; for each output kind, the first backend listed that makes it wins.
+
+#### ComfyUI backend: from "it works in Comfy" to a service
+ComfyUI is where I explore a workflow by wiring nodes. Once one works, I save it in API format with
+`{{slots}}` where the knobs go (`{{prompt}}`, `{{negative}}`, `{{seed}}`, `{{lora}}`, `{{strength}}`,
+`{{width}}`, `{{height}}`, `{{steps}}`, `{{cfg}}`, `{{checkpoint}}`), and patchbay serves it through the same API,
+queue, MCP tools and A/B page as everything else. `patchbay/workflows/image.json` is a plain SDXL + LoRA graph.
+
+| Setting | What it does |
+|---|---|
+| `PATCHBAY_COMFY_URL` | ComfyUI server, default `http://127.0.0.1:8188`; `https://cloud.comfy.org` for Comfy Cloud |
+| `PATCHBAY_COMFY_API_KEY` | Comfy Cloud key (sent as `X-API-Key`, never to the signed download URL) |
+| `PATCHBAY_COMFY_WORKFLOWS` | Folder holding `image.json` (defaults to the bundled one) |
+| `PATCHBAY_COMFY_CHECKPOINT` | Fills `{{checkpoint}}`, default `sd_xl_base_1.0.safetensors` |
+
+Patches are the LoRAs ComfyUI already has (a patch name is the file name without its extension). "No patch"
+runs the same graph with the LoRA at strength 0, so an A/B changes nothing but the patch.
 
 Level presets (`patchbay/presets.py`) write captions in the exact wording the patch was trained on, because a
 patch answers best to the words it learned.
@@ -138,10 +158,11 @@ GPU and runs the same demo client. Run it as "Save Version" so the takes persist
 **Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
 
 ## Tests
-`pytest` (16 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+`pytest` (20 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
 seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
 beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
-hitting its loudness target, and the web UI page plus its caption preview.
+hitting its loudness target, the web UI page plus its caption preview, and the ComfyUI backend filling a saved workflow (patch and base)
+against a stand-in ComfyUI server in both local and Comfy Cloud modes.
 
 ## Privacy
 LoRA weights, training data, songs and generated takes never go in this repo (`.gitignore` blocks
@@ -156,4 +177,7 @@ LoRA weights, training data, songs and generated takes never go in this repo (`.
   now retries with the next seed (`PATCHBAY_NAN_RETRIES`, default 3) and records `seed_used` in the job.
   For an A/B, check that both jobs report the same `seed_used`.
 - SDXL backend: written against the same calls as the Fyre training notebook; not yet run through the API.
+- ComfyUI backend: tested against a stand-in server that speaks ComfyUI's API, not yet against a real
+  ComfyUI or Comfy Cloud run. Comfy Cloud's docs cover `/api/prompt` and `/api/view`; reading results from
+  `/api/history` is assumed to match local ComfyUI.
 - Section finding is a heuristic draft (no ML). It is meant to be checked by ear.
