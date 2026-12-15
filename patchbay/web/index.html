@@ -4,22 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>patchbay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='1' y='1' width='32' height='32' rx='9' fill='%2324222b'/%3E%3Ccircle cx='10' cy='11' r='3.5' fill='none' stroke='%237fb2ff' stroke-width='2.5'/%3E%3Ccircle cx='24' cy='23' r='3.5' fill='none' stroke='%23ff8a4c' stroke-width='2.5'/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #111014; --panel: #1b1a20; --panel2: #24222b; --line: #34313d;
-    --text: #f1eee8; --dim: #a39fae; --faint: #6f6b7a;
-    --base: #7fb2ff;   /* the bare synth */
-    --patch: #ff8a4c;  /* the patch (Ness Nite sound) */
-    --ok: #6fd39a; --wait: #f2c14e; --bad: #ff6b6b;
+    --bg: #0e0d12; --panel: #17161c; --panel2: #201e27; --line: #2c2a35;
+    --text: #f3f1ee; --dim: #a7a3b3; --faint: #77737f;
+    --base: #7f9cff;   /* the bare synth */
+    --patch: #ff9a3c;  /* the patch / AI takes */
+    --you: #ff6fb1;    /* your own work: originals, paint-overs */
+    --act: #6c7fff;    /* actions */
+    --ok: #5ee0a0; --wait: #f2c14e; --bad: #ff6b6b;
     --r: 14px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif; }
+    font: 15px/1.45 Figtree, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif; }
   button, input, textarea, select { font: inherit; color: inherit; }
   a { color: var(--patch); }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 20px 60px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 20px 60px; }
 
   /* ---------- header ---------- */
   header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -203,22 +207,139 @@
   .legend div { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--dim); }
   .legend b { color: var(--text); display: block; }
   .small { font-size: 12px; color: var(--faint); }
+  /* ---------- top bar + views ---------- */
+  header.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  header.top .logo { font-weight: 800; font-size: 28px; letter-spacing: -.02em; }
+  .project { border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; font-weight: 700; font-size: 14px;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
+  .tabs-top { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-left: 12px; }
+  .tabs-top a { padding: 9px 24px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 16px; }
+  .tabs-top a + a { border-left: 1px solid var(--line); }
+  .tabs-top a.on { background: var(--you); color: #1b0a13; }
+  .view[hidden] { display: none !important; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .nolib { border: 2px dashed var(--line); border-radius: var(--r); padding: 24px; color: var(--dim); margin-bottom: 16px; }
+  .nolib pre { background: var(--panel); padding: 12px; border-radius: 10px; color: var(--text); }
+  .sub2 { color: var(--dim); font-size: 16px; }
+  h3 { margin: 0 0 12px; font-size: 22px; font-weight: 800; }
+
+  /* takes */
+  .tk { display: grid; grid-template-columns: 270px minmax(0, 1fr) 300px; gap: 12px; }
+  @media (max-width: 1100px) { .tk { grid-template-columns: 1fr; } }
+  .scenes { padding: 16px 12px; max-height: 680px; overflow: auto; }
+  .search { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 10px; }
+  .search input { background: none; border: 0; outline: none; flex: 1; font-size: 15px; padding: 2px; }
+  .search:focus-within { outline: 2px solid var(--you); }
+  .lvlhead { font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin: 12px 8px 4px; }
+  .srow { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line);
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; }
+  .srow .n { font-variant-numeric: tabular-nums; color: var(--dim); font-weight: 500; width: 22px; }
+  .srow .pk { margin-left: auto; font-size: 12px; color: var(--faint); font-weight: 500; }
+  .srow:hover { background: var(--panel2); }
+  .srow.on { background: var(--you); color: #1b0a13; border-color: transparent; }
+  .srow.on .n, .srow.on .pk { color: #1b0a13; }
+  .lanes-wrap { padding: 20px 22px 14px; position: relative; }
+  .tk-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .tk-head h1 { margin: 0; font-size: 52px; line-height: 1; letter-spacing: -.02em; font-weight: 800; text-transform: capitalize; }
+  .tk-meta { color: var(--dim); font-size: 13px; text-align: right; }
+  .lanes { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .lane { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 10px; border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; cursor: pointer; background: #121117; min-height: 92px; }
+  .lane:hover { border-color: #3d3a48; }
+  .lane.on { border: 2px solid var(--patch); background: #2b1d10; }
+  .lane.on.you { border-color: var(--you); background: #2a1220; }
+  .lane .tag { display: inline-block; font-weight: 800; font-size: 17px; padding: 3px 10px; border-radius: 8px; background: var(--patch); color: #1a0d03; }
+  .lane.you .tag { background: var(--you); color: #1b0a13; }
+  .lane .tl { color: var(--dim); font-size: 14px; margin-top: 5px; }
+  .lane .star { color: #ffd34d; margin-left: 6px; }
+  .lane .ingame { white-space: nowrap; display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ok); border: 1px solid #5ee0a055; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
+  #pb-toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -12px); opacity: 0; transition: .2s; background: #ffd34d; color: #1b1405; font-weight: 700; padding: 10px 18px; border-radius: 999px; pointer-events: none; z-index: 50; }
+  #pb-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .gamebtn { display: block; width: 100%; margin-top: 8px; border: 1px solid #5ee0a066; background: transparent; color: var(--ok); border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .gamebtn:hover { background: #5ee0a014; }
+  .gamebtn.armed { background: #ff9a3c; border-color: #ff9a3c; color: #1b1005; }
+  .gamebtn.on { background: var(--ok); color: #06140d; border-color: var(--ok); cursor: default; }
+  .pickbtn { display: block; width: 100%; margin-top: 4px; border: 1px solid #ffd34d66; background: transparent; color: #ffd34d; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .pickbtn:hover { background: #ffd34d14; }
+  .pickbtn.on { background: #ffd34d; color: #1b1405; border-color: #ffd34d; cursor: default; }
+  .lane canvas { width: 100%; height: 66px; display: block; }
+  .playhead { position: absolute; top: -6px; bottom: -6px; width: 2px; background: #fff; pointer-events: none; }
+  .playhead::before { content: ""; position: absolute; top: -2px; left: -6px; border: 7px solid transparent; border-top: 9px solid #fff; }
+  .ruler { position: relative; height: 34px; margin: 10px 0 0 160px; border-top: 1px solid #4a4752; }
+  .ruler span { position: absolute; top: 6px; transform: translateX(-50%); font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .ruler span::before { content: ""; position: absolute; left: 50%; top: -6px; height: 6px; border-left: 1px solid #4a4752; }
+  .insp { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .insp h2.big { font-size: 30px; font-weight: 800; margin: 0; text-transform: none; letter-spacing: -.01em; color: var(--text); display: flex; justify-content: space-between; }
+  .kv { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; font-size: 15px; }
+  .kv .v { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 15px ui-monospace, Menlo, monospace; }
+  .chipv { display: inline-block; background: var(--act); color: #fff; border-radius: 8px; padding: 4px 10px; font-weight: 700; }
+  .wtags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wtags span { padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; background: #2d3566; color: #c9d1ff; }
+  .wtags span.g { background: #1f4b39; color: #a5f0cd; }
+  .note { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--dim); font-size: 14px; min-height: 60px; }
+  .bigbtn { border: 0; border-radius: 12px; padding: 14px; font-weight: 800; font-size: 16px; cursor: pointer; background: var(--act); color: #fff; }
+  .transport { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 18px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .tbtn { width: 64px; height: 50px; border: 0; border-radius: 10px; font-size: 22px; cursor: pointer; background: var(--panel2); color: var(--text); }
+  .tbtn.play { background: var(--ok); color: #06140d; }
+  .tbtn.loop.on { background: var(--act); color: #fff; }
+  .clock { font: 600 24px ui-monospace, Menlo, monospace; min-width: 260px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { border: 0; background: none; padding: 10px 22px; font-weight: 800; font-size: 18px; color: var(--patch); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.you { color: var(--you); }
+  .seg button.on { background: var(--patch); color: #1a0d03; }
+  .seg button.you.on { background: var(--you); color: #1b0a13; }
+  .hint2 { color: var(--faint); font-size: 13px; margin-left: auto; }
+
+  /* map */
+  .mp-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .mp-head h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+  .place-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .place-chips button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; color: var(--ink, #fff); cursor: pointer; }
+  .place-chips button.on { background: var(--you); border-color: var(--you); color: #15141a; font-weight: 700; }
+  .mp-head select { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 15px; }
+  .mp { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; }
+  @media (max-width: 1100px) { .mp { grid-template-columns: 1fr; } }
+  .zlist { padding: 16px 12px; }
+  .zrow { display: grid; grid-template-columns: 5px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 8px; border-bottom: 1px solid var(--line);
+    border-radius: 8px; cursor: pointer; }
+  .zrow.on { outline: 2px solid var(--act); background: var(--panel2); }
+  .zrow i { align-self: stretch; border-radius: 3px; }
+  .zrow b { display: block; font-size: 16px; } .zrow small { color: var(--dim); }
+  .ms { width: 32px; height: 30px; border: 1px solid var(--line); background: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .ms.on { background: var(--text); color: var(--bg); }
+  .zmeter { display: flex; gap: 2px; margin-top: 4px; } .zmeter u { width: 6px; height: 6px; background: #2e2c36; text-decoration: none; }
+  .zmeter u.l { background: var(--ok); }
+  .stage { position: relative; overflow: hidden; min-height: 620px; background: #101016; }
+  .stage svg { width: 100%; height: 620px; display: block; touch-action: none; }
+  .stage-tools { position: absolute; top: 12px; right: 12px; background: #15141acc; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .tog { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .nobackdrop { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--faint); }
+  .meters { display: grid; gap: 4px; min-width: 260px; }
+  .meters div { display: flex; gap: 8px; align-items: center; font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .meters i { display: block; height: 10px; flex: 1; background: linear-gradient(90deg, var(--ok) var(--lv, 0%), #2e2c36 var(--lv, 0%)); border-radius: 2px; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<header>
+<header class="top">
   <div class="logo">
     <svg viewBox="0 0 34 34" aria-hidden="true">
-      <rect x="1" y="1" width="32" height="32" rx="9" fill="#24222b" stroke="#34313d"/>
-      <circle cx="10" cy="11" r="3.5" fill="none" stroke="#7fb2ff" stroke-width="2.5"/>
-      <circle cx="24" cy="23" r="3.5" fill="none" stroke="#ff8a4c" stroke-width="2.5"/>
-      <path d="M10 14.5 C10 26, 24 9, 24 19.5" fill="none" stroke="#f1eee8" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="9" cy="25" r="4.5" fill="none" stroke="#ff6fb1" stroke-width="3"/>
+      <circle cx="25" cy="25" r="4.5" fill="none" stroke="#ff6fb1" stroke-width="3"/>
+      <circle cx="17" cy="9" r="4.5" fill="none" stroke="#ff6fb1" stroke-width="3"/>
+      <path d="M11 21 L15.5 13 M23 21 L18.5 13" stroke="#ff6fb1" stroke-width="3" stroke-linecap="round"/>
     </svg>
     patchbay
   </div>
-  <div class="tag">plug a trained patch (LoRA) into a model, play a take, hear what the patch adds</div>
+  <span class="project" id="project-name">no library</span>
+  <nav class="tabs-top" aria-label="Views">
+    <a href="#takes" data-view="takes">Takes</a>
+    <a href="#map" data-view="map">Map</a>
+    <a href="#generate" data-view="generate">Generate</a>
+  </nav>
   <div class="status">
     <span class="pill" id="pill-backend"><span class="dot"></span><span>connecting…</span></span>
     <span class="pill" id="pill-queue">queue 0</span>
@@ -243,13 +364,8 @@
   <input type="password" id="token" placeholder="leave empty for a local server">
 </div>
 
-<div class="flow" id="flow">
-  <div class="step on" data-step="1"><div class="n">1</div><div><b>Pick a patch</b><span>the sound or character</span></div></div>
-  <div class="step" data-step="2"><div class="n">2</div><div><b>Describe the take</b><span>level + scene, or your words</span></div></div>
-  <div class="step" data-step="3"><div class="n">3</div><div><b>Generate</b><span>it waits in line, then renders</span></div></div>
-  <div class="step" data-step="4"><div class="n">4</div><div><b>Compare</b><span>flip base ↔ patch</span></div></div>
-</div>
 
+<section class="view" id="view-generate" hidden>
 <div class="demo" id="demo">
   <b>Demo mode.</b> This server runs the <b>mock</b> backend: a tiny CPU stand-in synth, no GPU and no trained weights.
   The patch still switches on an audible “character” layer so A/B works. Real takes come from the GPU backend.
@@ -338,6 +454,66 @@
     </div>
   </section>
 </main>
+</section>
+<section class="view" id="view-takes" hidden>
+  <div class="nolib" hidden>
+    <b>No bed library on this server yet.</b>
+    Build one, then start the API with <code>PATCHBAY_LIBRARY=&lt;folder&gt;</code>:
+    <pre>patchbay-library demo ./demo-library          # stand-in beds, no files needed
+PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
+  </div>
+  <div class="tk">
+    <aside class="panel scenes">
+      <h3>Level beds</h3>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="scene-q" type="search" placeholder="Search level beds…" aria-label="Search level beds"></label>
+      <div id="scene-list"></div>
+    </aside>
+    <div class="panel lanes-wrap">
+      <div class="tk-head">
+        <div><h1 id="tk-title">…</h1><div class="sub2" id="tk-sub"></div></div>
+        <div class="tk-meta" id="tk-meta"></div>
+      </div>
+      <div class="lanes" id="lanes"></div>
+      <div class="ruler" id="ruler"></div>
+    </div>
+    <aside class="panel insp" id="insp"></aside>
+  </div>
+  <div class="transport">
+    <button class="tbtn play" id="tk-play" aria-label="Play">▶</button>
+    <button class="tbtn loop on" id="tk-loop" aria-label="Loop" title="Loop">⟲</button>
+    <div class="clock" id="tk-clock">0:00.0 / 0:00.0</div>
+    <div class="seg" id="tk-seg"></div>
+    <div class="hint2">Space plays · 1–9 or ↑↓ flip takes · P makes it your pick · ←→ change scene</div>
+  </div>
+</section>
+
+<section class="view" id="view-map" hidden>
+  <div class="nolib" hidden><b>No bed library on this server yet.</b> See the Takes tab for how to build one.</div>
+  <div class="mp-head">
+    <h1>Zone map</h1>
+    <select id="map-pick" aria-label="Map"></select>
+    <div class="place-chips" id="place-chips" hidden></div>
+    <span class="sub2">Read-only view of your Audio Zones maps. Edit zones in Godot.</span>
+  </div>
+  <div class="mp">
+    <aside class="panel zlist"><h3>Audio zones</h3><div id="zone-list"></div></aside>
+    <div class="panel stage" id="stage">
+      <svg id="map-svg" role="img" aria-label="Top-down map of the level with its audio zones"></svg>
+      <div class="stage-tools">
+        <label class="tog"><input type="checkbox" id="live" checked> Live preview <span class="small">(drag Chiron)</span></label>
+      </div>
+      <div class="nobackdrop" id="nobackdrop">No top-down picture of this level yet. Zones are drawn on a 5 m grid.</div>
+    </div>
+    <aside class="panel insp" id="zinsp"></aside>
+  </div>
+  <div class="transport">
+    <button class="tbtn play" id="mp-play" aria-label="Play">▶</button>
+    <div class="meters"><div><span>L</span><i id="mL"></i></div><div><span>R</span><i id="mR"></i></div></div>
+    <div class="clock" id="mp-clock">0:00.0</div>
+    <div class="hint2" id="mp-hint">Drag Chiron around the map to hear the zones crossfade, like in the game.</div>
+  </div>
+</section>
+
 </div>
 
 <script>
@@ -740,8 +916,468 @@
       $("#err").textContent = "⚠ " + (e.message === "401" || /token/i.test(e.message) ? "This server needs a token (⚙︎ top right)." : e.message);
     }
   }
+  document.addEventListener("pb-prefill", e => {
+    const d = e.detail; setKind("audio");
+    if (S.levels.some(l => l.level === d.level)) { S.level = d.level; S.scene = d.scene; renderLevels(); }
+    if (d.seed != null) $("#seed").value = d.seed;
+    if (d.strength != null) { $("#strength").value = d.strength; $("#strength").dispatchEvent(new Event("input")); }
+    preview();
+  });
   boot();
   setInterval(pollHealth, 4000);
+})();
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = tag === "svg" || attrs.svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "svg" || v == null) continue;
+      if (k === "class") n.setAttribute("class", v); else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    }
+    for (const k of kids.flat()) if (k != null) n.append(k);
+    return n;
+  };
+  const S = (tag, attrs = {}, ...kids) => el(tag, { ...attrs, svg: 1 }, ...kids);
+  const token = () => localStorage.getItem("patchbay.token") || "";
+  async function api(path) {
+    const r = await fetch(path, { headers: token() ? { authorization: `Bearer ${token()}` } : {} });
+    if (!r.ok) throw new Error(String(r.status));
+    return r;
+  }
+  const post = (path, body) => send("POST", path, body), put = (path, body) => send("PUT", path, body);
+  async function send(method, path, body) {
+    const r = await fetch(path, { method, body: JSON.stringify(body),
+      headers: { "content-type": "application/json", ...(token() ? { authorization: `Bearer ${token()}` } : {}) } });
+    if (!r.ok) { let m = String(r.status); try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+    return r.json();
+  }
+  const urlCache = new Map();
+  async function src(rel) {   // a playable URL for a library file (through the token when the server needs one)
+    const u = `/v1/library/files/${rel.split("/").map(encodeURIComponent).join("/")}`;
+    if (!token()) return u;
+    if (!urlCache.has(u)) urlCache.set(u, URL.createObjectURL(await (await api(u)).blob()));
+    return urlCache.get(u);
+  }
+  const fmt = (t, tenths = true) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60;
+    return `${m}:${(tenths ? s.toFixed(1) : Math.floor(s).toString()).padStart(tenths ? 4 : 2, "0")}`; };
+  const human = n => n.replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, c => c.toUpperCase()).replace(/ ([A-Z])/g, (m, c) => " " + c.toLowerCase());
+  const PALETTE = ["#ff9f5a", "#6fb3ff", "#73e2a7", "#c99cf0", "#f0d36e", "#ff7eb6"];
+
+  let LIB = null;
+  const views = ["takes", "map", "generate"];
+  function route() {
+    let v = location.hash.slice(1);
+    if (!views.includes(v)) v = LIB ? "takes" : "generate";
+    for (const name of views) $(`#view-${name}`).hidden = name !== v;
+    for (const a of document.querySelectorAll(".tabs-top a")) a.classList.toggle("on", a.dataset.view === v);
+    if (v === "map") drawMap();
+    if (v !== "takes") TK.stop();
+    if (v !== "map") MP.stop();
+  }
+  window.addEventListener("hashchange", route);
+
+  // =============================== TAKES ===============================
+  const TK = { scene: null, lanes: [], active: 0, audios: [], playing: false, raf: 0, loop: true };
+  const sceneById = id => LIB.scenes.find(s => s.id === id);
+
+  function renderSceneList() {
+    const q = $("#scene-q").value.trim().toLowerCase();
+    const box = $("#scene-list"); box.replaceChildren();
+    let lastLevel = null;
+    LIB.scenes.forEach((s, i) => {
+      if (q && !`${s.scene} ${s.song} l${s.level}`.toLowerCase().includes(q)) return;
+      if (s.level !== lastLevel) { box.append(el("div", { class: "lvlhead", text: `L${s.level} ${s.song}` })); lastLevel = s.level; }
+      box.append(el("button", { class: "srow" + (TK.scene?.id === s.id ? " on" : ""), onclick: () => openScene(s.id) },
+        el("span", { class: "n", text: String(i + 1).padStart(2, "0") }), el("span", { text: s.scene.replace(/^./, c => c.toUpperCase()) }),
+        el("span", { class: "pk", text: s.takes.length ? `${s.takes.length} take${s.takes.length > 1 ? "s" : ""}` : "" })));
+    });
+  }
+
+  function lanesFor(s) {
+    const L = [];
+    if (s.original) L.push({ ...s.original, kind: "you", tag: "Original", line: `Hand-scored · ${fmt(s.original.seconds, false)} loop`, short: "Original" });
+    const letters = "ABCDEFGH";
+    s.takes.forEach((t, i) => L.push({ ...t, kind: "ai", tag: `Take ${letters[i]}`, short: letters[i], pick: t.id === s.pick, game: t.id === s.game,
+      line: `Seed ${t.seed}${t.strength != null ? ` · ${Number(t.strength).toFixed(1)}` : ""}` }));
+    if (s.human) L.push({ ...s.human, kind: "you", tag: "Yours", line: "Your paint-over", short: "Yours" });
+    return L;
+  }
+
+  async function openScene(id, keepActive = false) {
+    const s = sceneById(id); if (!s) return;
+    const was = TK.playing; TK.stop();
+    TK.scene = s; TK.lanes = lanesFor(s);
+    const pickIdx = TK.lanes.findIndex(l => l.pick);
+    TK.active = keepActive ? Math.min(TK.active, TK.lanes.length - 1) : (pickIdx >= 0 ? pickIdx : 0);
+    history.replaceState(null, "", `#takes`);
+    localStorage.setItem("patchbay.scene", id);
+    const idx = LIB.scenes.indexOf(s) + 1;
+    $("#tk-title").textContent = s.scene;
+    $("#tk-sub").textContent = `L${s.level} ${s.song} · level bed ${String(idx).padStart(2, "0")} / ${LIB.scenes.length}`;
+    $("#tk-meta").replaceChildren(...[s.bpm && `${s.bpm} BPM`, s.key].filter(Boolean).map(t => el("div", { text: t })));
+    renderSceneList();
+    TK.audios = await Promise.all(TK.lanes.map(async l => { const a = new Audio(await src(l.file)); a.loop = TK.loop; a.preload = "auto"; return a; }));
+    TK.audios.forEach((a, i) => { a.muted = i !== TK.active; a.addEventListener("loadedmetadata", drawLanes); });
+    renderLanes(); renderSeg(); renderInsp();
+    if (was) TK.play();
+  }
+
+  const T = () => Math.max(...TK.lanes.map(l => l.seconds || 0), 1);
+  const lead = () => { let best = 0; TK.lanes.forEach((l, i) => { if ((l.seconds || 0) > (TK.lanes[best].seconds || 0)) best = i; }); return TK.audios[best]; };
+  const now = () => lead()?.currentTime || 0;
+
+  function renderLanes() {
+    const box = $("#lanes"); box.replaceChildren();
+    TK.lanes.forEach((l, i) => {
+      const canvas = el("canvas", { "aria-hidden": "true" });
+      const lane = el("div", { class: `lane ${l.kind}` + (i === TK.active ? " on" : ""), role: "button", tabindex: "0",
+        "aria-label": `${l.tag}, ${l.line}`, onclick: e => { if (e.target === canvas) seek(e, canvas); setActive(i); } },
+        el("div", {}, el("span", { class: "tag", text: l.tag }), l.pick ? el("span", { class: "star", title: "Your pick", text: "★" }) : null,
+          l.game ? el("span", { class: "ingame", title: "This take is in the game", text: "in game" }) : null,
+          el("div", { class: "tl", text: l.line })), canvas);
+      box.append(lane);
+    });
+    box.append(el("div", { class: "playhead", id: "playhead" }));
+    const ticks = 8, total = T();
+    $("#ruler").replaceChildren(...Array.from({ length: ticks + 1 }, (_, k) => el("span", { style: `left:${(k / ticks) * 100}%`, text: fmt((total * k) / ticks, false) })));
+    requestAnimationFrame(drawLanes);
+  }
+
+  function drawLanes() {
+    const total = T(), t = now();
+    document.querySelectorAll("#lanes .lane canvas").forEach((c, i) => {
+      const l = TK.lanes[i]; if (!l) return;
+      const dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+      if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      const pk = l.peaks || [], d = l.seconds || total, col = l.kind === "you" ? "#ff6fb1" : "#ff9a3c";
+      for (let x = 0; x < w; x += 3) {
+        const tt = (x / w) * total, rep = Math.floor(tt / d), p = pk[Math.floor(((tt % d) / d) * pk.length)] || 0;
+        const bh = Math.max(1.5, p * (h - 4));
+        g.globalAlpha = (rep ? 0.45 : 1) * (tt <= t ? 1 : 0.8) * (i === TK.active ? 1 : 0.75);
+        g.fillStyle = col; g.fillRect(x, (h - bh) / 2, 2, bh);
+      }
+      g.globalAlpha = 1;
+    });
+    const first = $("#lanes canvas"), ph = $("#playhead");
+    if (first && ph) {
+      const lr = $("#lanes").getBoundingClientRect(), cr = first.getBoundingClientRect();
+      ph.style.left = `${cr.left - lr.left + (t / total) * cr.width}px`;
+    }
+    $("#tk-clock").textContent = `${fmt(t)} / ${fmt(total)}`;
+  }
+
+  function seek(e, canvas) {
+    const r = canvas.getBoundingClientRect(), tt = ((e.clientX - r.left) / r.width) * T();
+    TK.audios.forEach((a, i) => { const d = TK.lanes[i].seconds || a.duration || 1; a.currentTime = tt % d; });
+    drawLanes();
+  }
+  function setActive(i) {
+    if (i < 0 || i >= TK.lanes.length) return;
+    TK.active = i;
+    TK.audios.forEach((a, j) => a.muted = j !== i);
+    document.querySelectorAll("#lanes .lane").forEach((n, j) => n.classList.toggle("on", j === i));
+    renderSeg(); renderInsp(); drawLanes();
+  }
+  function renderSeg() {
+    $("#tk-seg").replaceChildren(...TK.lanes.map((l, i) => el("button", { class: (l.kind === "you" ? "you" : "") + (i === TK.active ? " on" : ""),
+      onclick: () => setActive(i), text: l.short })));
+  }
+  const WORDS = [["dark", "dark", ""], ["no drums", "drumless", "g"], ["soft rolled-off highs", "soft highs", ""], ["warm low end", "warm low end", ""],
+    ["spacious", "spacious", "g"], ["sparse", "sparse", "g"], ["gentle dynamics", "gentle dynamics", "g"], ["light low end", "light low end", "g"]];
+  function renderInsp() {
+    const s = TK.scene, l = TK.lanes[TK.active], box = $("#insp"); if (!l) return box.replaceChildren();
+    const rows = l.kind === "ai" ? [["Patch", el("span", { class: "chipv", text: l.patch || "chiron" })], ["Seed", el("div", { class: "v", text: String(l.seed) })],
+      ["Strength", el("div", { class: "v", text: l.strength != null ? Number(l.strength).toFixed(1) : "1.0" })], ["Batch", el("div", { class: "small", text: l.batch || "" })]]
+      : [["Made by", el("span", { class: "chipv", style: "background:var(--you);color:#1b0a13", text: "you" })], ["Length", el("div", { class: "v", text: fmt(l.seconds, false) })]];
+    const cap = (l.caption || "").toLowerCase();
+    const tags = l.kind === "ai" ? WORDS.filter(([w]) => cap.includes(w)).map(([, t, c]) => el("span", { class: c, text: t })) : [];
+    box.replaceChildren(...[
+      el("h2", { class: "big" }, el("span", { text: l.tag }), l.pick ? el("span", { title: "Your pick", style: "color:#ffd34d", text: "★" }) : null),
+      ...rows.map(([k, v]) => el("div", { class: "kv" }, el("span", { text: k }), v)),
+      l.kind === "ai" ? el("button", { class: "pickbtn" + (l.pick ? " on" : ""), title: "Shortcut: P", onclick: () => makePick(l) },
+        l.pick ? "★ Your pick" : "☆ Make this my pick") : null,
+      l.kind === "ai" && s.can_send ? el("button", { class: "gamebtn" + (l.game ? " on" : ""), onclick: e => sendToGame(l, e.currentTarget) },
+        l.game ? "✓ In the game" : "Put in the game") : null,
+      tags.length ? el("div", { class: "wtags" }, tags) : null,
+      el("div", { class: "lvlhead", style: "margin:6px 0 0", text: "Notes" }),
+      el("div", { class: "note", text: [l.game ? "In the game now." : "", s.notes || ""].filter(Boolean).join(" ") || "No notes yet." }),
+      l.kind === "ai" ? el("details", {}, el("summary", { text: "Full caption" }), el("div", { class: "small", style: "margin-top:6px", text: l.caption || "" })) : null,
+      el("button", { class: "bigbtn", style: "margin-top:auto", onclick: () => {
+        document.dispatchEvent(new CustomEvent("pb-prefill", { detail: { level: s.level, scene: s.scene, seed: l.seed, strength: l.strength } }));
+        location.hash = "#generate"; } }, "Make more takes like this")].filter(Boolean));
+  }
+  function toast(msg) {
+    let t = document.getElementById("pb-toast");
+    if (!t) { t = el("div", { id: "pb-toast", role: "status" }); document.body.append(t); }
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  async function sendToGame(l, btn) {
+    const s = TK.scene; if (!s || l.kind !== "ai" || l.game) return;
+    if (!btn.dataset.armed) {   // two clicks: this writes a file in the game project
+      btn.dataset.armed = "1"; btn.classList.add("armed");
+      btn.textContent = `Replace the ${s.scene} bed in the game? Click again`;
+      setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.classList.remove("armed"); btn.textContent = "Put in the game"; } }, 5000);
+      return;
+    }
+    btn.textContent = "Sending…"; btn.disabled = true;
+    try {
+      await post(`/v1/library/scenes/${encodeURIComponent(s.id)}/send-to-game`, { take: l.id });
+    } catch (e) { toast(`Couldn't put it in the game (${e.message})`); renderInsp(); return; }
+    s.game = l.id;
+    TK.lanes.forEach(x => x.game = x.kind === "ai" && x.id === l.id);
+    renderLanes(); renderInsp();
+    toast(`${l.tag} is in the game now. The old ${s.scene} bed is backed up.`);
+  }
+  async function makePick(l) {
+    const s = TK.scene; if (!s || l.kind !== "ai" || l.pick) return;
+    try {
+      await put(`/v1/library/scenes/${encodeURIComponent(s.id)}/pick`, { take: l.id });
+    } catch (e) { toast(`Couldn't save your pick (${e.message})`); return; }
+    s.pick = l.id;
+    TK.lanes.forEach(x => x.pick = x.id === l.id && x.kind === "ai");
+    renderLanes(); renderInsp(); renderSceneList();
+    toast(`${l.tag} is now your pick for ${s.scene}`);
+  }
+  TK.play = () => {
+    if (!TK.audios.length) return;
+    MP.stop();
+    TK.playing = true; $("#tk-play").textContent = "❚❚";
+    TK.audios.forEach(a => a.play().catch(() => {}));
+    const tick = () => { drawLanes(); if (TK.playing) TK.raf = requestAnimationFrame(tick); }; tick();
+  };
+  TK.stop = () => { TK.playing = false; cancelAnimationFrame(TK.raf); TK.audios.forEach(a => a.pause()); $("#tk-play").textContent = "▶"; };
+  $("#tk-play").addEventListener("click", () => TK.playing ? TK.stop() : TK.play());
+  $("#tk-loop").addEventListener("click", e => { TK.loop = !TK.loop; e.currentTarget.classList.toggle("on", TK.loop); TK.audios.forEach(a => a.loop = TK.loop); });
+  $("#scene-q").addEventListener("input", renderSceneList);
+  document.addEventListener("keydown", e => {
+    if ($("#view-takes").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = LIB?.scenes.indexOf(TK.scene) ?? -1;
+    if (e.key === " ") { e.preventDefault(); TK.playing ? TK.stop() : TK.play(); }
+    else if (/^[1-9]$/.test(e.key)) setActive(Number(e.key) - 1);
+    else if (e.key === "p" || e.key === "P") makePick(TK.lanes[TK.active] || {});
+    else if (e.key === "ArrowDown") { e.preventDefault(); setActive(TK.active + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(TK.active - 1); }
+    else if (e.key === "ArrowRight" && i < LIB.scenes.length - 1) openScene(LIB.scenes[i + 1].id);
+    else if (e.key === "ArrowLeft" && i > 0) openScene(LIB.scenes[i - 1].id);
+  });
+  new ResizeObserver(() => TK.scene && drawLanes()).observe($("#lanes"));
+
+  // =============================== MAP ===============================
+  const BACKDROP_DIM = 0.4;
+  const MP = { map: null, place: "", sel: 0, mute: new Set(), solo: new Set(), chiron: null, audios: new Map(), gains: [], playing: false, raf: 0 };
+  function zoneAudioKey(z) {
+    const b = z.beds.find(b => b.scene); if (!b) return null;
+    const s = sceneById(b.scene); if (!s) return null;
+    const inGame = s.game || s.pick;   // the map plays what the game plays
+    const pick = s.takes.find(t => t.id === inGame) || s.takes[0];
+    const alt = s.takes.find(t => t.id !== inGame);
+    const take = b.alt ? (alt || pick) : pick;
+    return take ? { key: `${s.id}:${take.id}`, scene: s, take, alt: b.alt } : null;
+  }
+  // A map can cover linked scenes (lake + raft, ship + cabin...). Zones tagged with places only play there.
+  const inPlace = z => !MP.place || !z.places.length || z.places.includes(MP.place);
+  function placesOf(m) {
+    const out = [];
+    for (const b of m.backdrops || []) if (b.place && !out.includes(b.place)) out.push(b.place);
+    for (const z of m.zones) for (const p of z.places) if (!out.includes(p)) out.push(p);
+    return out;
+  }
+  function backdropFor(m) {
+    const bs = m.backdrops || (m.backdrop ? [m.backdrop] : []);
+    return bs.find(b => b.place === MP.place) || bs.find(b => !b.place) || (MP.place ? null : bs[0]) || null;
+  }
+  function boundsFor(m) {
+    const bd = backdropFor(m);
+    if (bd) return [bd.x_min, bd.z_min, bd.x_max, bd.z_max];
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const z of m.zones.filter(inPlace)) {
+      const e = z.shape === "sphere" ? z.r + z.fade : Math.hypot(z.w, z.d) / 2;
+      x0 = Math.min(x0, z.x - e); x1 = Math.max(x1, z.x + e); z0 = Math.min(z0, z.z - e); z1 = Math.max(z1, z.z + e);
+    }
+    const pad = Math.max(4, (x1 - x0) * 0.08);
+    return [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
+  }
+  function weight(z, px, pz) {   // 1 inside, fading to 0 over `fade` metres outside (top-down, like the game)
+    let dist;
+    if (z.shape === "sphere") dist = Math.hypot(px - z.x, pz - z.z) - z.r;
+    else {
+      const [a, b, c, d] = z.m || [1, 0, 0, 1], det = a * d - b * c || 1, dx = px - z.x, dz = pz - z.z;
+      const lx = (d * dx - b * dz) / det, lz = (-c * dx + a * dz) / det;
+      dist = Math.hypot(Math.max(Math.abs(lx) - z.w / 2, 0), Math.max(Math.abs(lz) - z.d / 2, 0));
+    }
+    if (dist <= 0) return 1;
+    return z.fade > 0 ? Math.max(0, 1 - dist / z.fade) : 0;
+  }
+  function mix() {
+    const m = MP.map, [px, pz] = MP.chiron;
+    const raw = m.zones.map(z => inPlace(z) ? weight(z, px, pz) : 0);
+    const g = raw.slice(); let left = 1;
+    [...new Set(m.zones.map(z => z.priority))].sort((a, b) => b - a).forEach(p => {
+      const idx = m.zones.map((z, i) => z.priority === p ? i : -1).filter(i => i >= 0);
+      idx.forEach(i => g[i] = raw[i] * left);
+      left *= 1 - Math.max(...idx.map(i => raw[i]));   // a higher zone ducks the ones under it
+    });
+    return g.map((v, i) => {
+      const id = m.zones[i].name;
+      if (MP.mute.has(id) || (MP.solo.size && !MP.solo.has(id))) return 0;
+      return v;
+    });
+  }
+  function applyMix() {
+    MP.gains = mix();
+    const per = new Map();
+    MP.map.zones.forEach((z, i) => { const k = zoneAudioKey(z)?.key; if (k) per.set(k, Math.max(per.get(k) || 0, MP.gains[i])); });
+    for (const [k, a] of MP.audios) a.volume = Math.min(1, per.get(k) || 0);
+    document.querySelectorAll(".zmeter").forEach((mtr, i) => mtr.querySelectorAll("u").forEach((u, j) => u.classList.toggle("l", (MP.gains[i] || 0) * 8 > j)));
+  }
+  async function ensureAudio() {
+    for (const z of MP.map.zones) {
+      const za = zoneAudioKey(z); if (!za || MP.audios.has(za.key)) continue;
+      const a = new Audio(await src(za.take.file)); a.loop = true; a.volume = 0; MP.audios.set(za.key, a);
+    }
+  }
+  function pickMap(id) {
+    MP.stop(); MP.audios = new Map(); MP.mute.clear(); MP.solo.clear();
+    MP.map = LIB.maps.find(m => m.id === id) || LIB.maps[0];
+    const places = placesOf(MP.map);
+    if (!places.includes(MP.place)) MP.place = places.includes(MP.map.id.split("_")[1]) ? MP.map.id.split("_")[1] : (places[0] || "");
+    $("#place-chips").hidden = places.length < 2;
+    $("#place-chips").replaceChildren(...places.map(p => el("button", { class: p === MP.place ? "on" : "", text: human(p),
+      onclick: () => { MP.place = p; pickMap(MP.map.id); } })));
+    MP.sel = Math.max(0, MP.map.zones.findIndex(inPlace));
+    const [x0, z0, x1, z1] = boundsFor(MP.map);
+    const base = MP.map.zones[MP.sel] || { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    MP.chiron = [base.x + 0.01, base.z + 0.01];
+    localStorage.setItem("patchbay.map", MP.map.id);
+    renderZoneList(); drawMap(); renderZoneInsp();
+  }
+  function renderZoneList() {
+    $("#zone-list").replaceChildren(...MP.map.zones.map((z, i) => {
+      if (!inPlace(z)) return null;
+      const za = zoneAudioKey(z), id = z.name;
+      const btn = (lab, set) => el("button", { class: "ms" + (set.has(id) ? " on" : ""), "aria-label": `${lab === "M" ? "Mute" : "Solo"} ${human(id)}`,
+        onclick: e => { e.stopPropagation(); set.has(id) ? set.delete(id) : set.add(id); renderZoneList(); applyMix(); } }, lab);
+      return el("div", { class: "zrow" + (i === MP.sel ? " on" : ""), onclick: () => { MP.sel = i; renderZoneList(); drawMap(); renderZoneInsp(); } },
+        el("i", { style: `background:${PALETTE[i % PALETTE.length]}` }),
+        el("div", {}, el("b", { text: human(z.name) }), el("small", { text: za ? `bed: ${za.scene.scene}${za.alt ? " (alt take)" : ""}` : z.beds.length ? "sound effect" : "no bed" }),
+          el("div", { class: "zmeter" }, ...Array.from({ length: 8 }, () => el("u")))),
+        btn("M", MP.mute), btn("S", MP.solo));
+    }).filter(Boolean));
+    applyMix();
+  }
+  function drawMap() {
+    if (!MP.map || $("#view-map").hidden) return;
+    const svg = $("#map-svg");
+    let [x0, z0, x1, z1] = boundsFor(MP.map);
+    const W = x1 - x0, H = z1 - z0, cw = svg.clientWidth || 800, ch = svg.clientHeight || 620;
+    const k = Math.max(W / cw, H / ch);     // metres per screen pixel
+    svg.setAttribute("viewBox", `${x0 + W / 2 - (cw * k) / 2} ${z0 + H / 2 - (ch * k) / 2} ${cw * k} ${ch * k}`);
+    const kids = [];
+    const bd = backdropFor(MP.map);
+    $("#nobackdrop").hidden = !!bd;
+    if (bd) {
+      kids.push(S("image", { href: `/v1/library/files/${bd.file}`, x: bd.x_min, y: bd.z_min, width: bd.x_max - bd.x_min, height: bd.z_max - bd.z_min,
+        preserveAspectRatio: "none" }));
+      // The level renders are full brightness (snow and sand are near-white); dim them so the zones read on top.
+      kids.push(S("rect", { x: bd.x_min, y: bd.z_min, width: bd.x_max - bd.x_min, height: bd.z_max - bd.z_min, fill: "#0e0d12", "fill-opacity": String(BACKDROP_DIM), "pointer-events": "none" }));
+    }
+    else {
+      const vb = svg.viewBox.baseVal; x0 = vb.x; z0 = vb.y; x1 = vb.x + vb.width; z1 = vb.y + vb.height;
+      for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) kids.push(S("line", { x1: x, y1: z0, x2: x, y2: z1, stroke: x % 25 ? "#1d1c24" : "#2a2834", "stroke-width": k }));
+      for (let z = Math.ceil(z0 / 5) * 5; z <= z1; z += 5) kids.push(S("line", { x1: x0, y1: z, x2: x1, y2: z, stroke: z % 25 ? "#1d1c24" : "#2a2834", "stroke-width": k }));
+    }
+    const order = MP.map.zones.map((z, i) => i).filter(i => inPlace(MP.map.zones[i])).sort((a, b) => area(MP.map.zones[b]) - area(MP.map.zones[a]));
+    function area(z) { return z.shape === "sphere" ? Math.PI * z.r * z.r : z.w * z.d; }
+    const labels = [];
+    for (const i of order) {
+      const z = MP.map.zones[i], col = PALETTE[i % PALETTE.length], on = i === MP.sel;
+      const common = { fill: col, "fill-opacity": "0.12", stroke: col, "stroke-width": (on ? 3 : 2) * k, style: on ? `filter: drop-shadow(0 0 4px ${col}88)` : "",
+        cursor: "pointer", onclick: () => { MP.sel = i; renderZoneList(); drawMap(); renderZoneInsp(); } };
+      if (z.shape === "sphere") {
+        if (z.fade > 0) kids.push(S("circle", { cx: z.x, cy: z.z, r: z.r + z.fade, fill: "none", stroke: col, "stroke-opacity": "0.35", "stroke-dasharray": `${4 * k} ${4 * k}`, "stroke-width": k }));
+        kids.push(S("circle", { cx: z.x, cy: z.z, r: z.r, ...common }));
+      } else {
+        const [a, b, c, d] = z.m || [1, 0, 0, 1];
+        kids.push(S("rect", { x: -z.w / 2, y: -z.d / 2, width: z.w, height: z.d, rx: Math.min(z.w, z.d) * 0.04, transform: `matrix(${a} ${c} ${b} ${d} ${z.x} ${z.z})`, ...common }));
+      }
+      labels.push([i, z, col]);
+    }
+    for (const [i, z, col] of labels) {   // pill labels on a short leader line to a centre dot
+      const big = z.shape === "box" && area(z) > 400;
+      const lx = big ? z.x - (z.w / 2) * 0.8 : z.x + 18 * k, lz = big ? z.z - (z.d / 2) * 0.85 : z.z - 26 * k;
+      const text = human(z.name), tw = (text.length * 7 + 18) * k, th = 22 * k;
+      if (!big) kids.push(S("line", { x1: z.x, y1: z.z, x2: lx, y2: lz + th / 2, stroke: "#fff", "stroke-width": 1.2 * k }));
+      kids.push(S("circle", { cx: z.x, cy: z.z, r: 3.5 * k, fill: "#15141a", stroke: col, "stroke-width": 2 * k }));
+      kids.push(S("rect", { x: lx, y: lz, width: tw, height: th, rx: 6 * k, fill: "#15141a", stroke: i === MP.sel ? col : "#3a3844", "stroke-width": k }));
+      kids.push(S("text", { x: lx + 9 * k, y: lz + 15 * k, fill: "#fff", "font-size": 12 * k, "font-weight": 600, "font-family": "Figtree, sans-serif", text }));
+    }
+    const [cx, cz] = MP.chiron;
+    const chiron = S("g", { transform: `translate(${cx} ${cz})`, cursor: "grab", id: "chiron" },
+      S("circle", { r: 10 * k, fill: "#ff6fb1", "fill-opacity": "0.25" }),
+      S("circle", { r: 5 * k, fill: "#ff6fb1", stroke: "#fff", "stroke-width": 1.5 * k }),
+      S("text", { y: -12 * k, "text-anchor": "middle", fill: "#fff", "font-size": 11 * k, "font-weight": 700, "font-family": "Figtree, sans-serif", text: "Chiron" }));
+    kids.push(chiron);
+    svg.replaceChildren(...kids);
+    let drag = false;
+    const toWorld = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    chiron.addEventListener("pointerdown", e => { drag = true; chiron.setPointerCapture(e.pointerId); });
+    chiron.addEventListener("pointermove", e => { if (!drag) return; MP.chiron = toWorld(e); chiron.setAttribute("transform", `translate(${MP.chiron[0]} ${MP.chiron[1]})`); applyMix(); });
+    chiron.addEventListener("pointerup", () => { drag = false; });
+    applyMix();
+  }
+  function renderZoneInsp() {
+    const z = MP.map.zones[MP.sel], box = $("#zinsp"); if (!z) return box.replaceChildren(el("div", { class: "small", text: "This map has no zones." }));
+    const za = zoneAudioKey(z);
+    const rows = [["Bed", za ? za.scene.scene : z.beds.length ? z.beds[0].stream.split("/").pop() : "none"],
+      ["Take", za ? `${za.alt ? "alt take" : "in game"} · seed ${za.take.seed}` : "–"],
+      ["Shape", z.shape === "sphere" ? `circle, ${z.r} m radius` : `box, ${z.w} × ${z.d} m`],
+      ["Fade", `${z.fade} m`], ["Priority", String(z.priority)], ["Places", z.places.length ? z.places.join(", ") : "everywhere"]];
+    box.replaceChildren(...[el("h2", { class: "big" }, el("span", { text: human(z.name) })),
+      ...rows.map(([k, v]) => el("div", { class: "kv" }, el("span", { text: k }), el("div", { class: "v", text: v }))),
+      el("button", { class: "bigbtn", style: "background:var(--panel2)", onclick: () => { MP.solo.has(z.name) ? MP.solo.delete(z.name) : (MP.solo.clear(), MP.solo.add(z.name)); renderZoneList(); } },
+        MP.solo.has(z.name) ? "Stop soloing" : "Hear this zone alone"),
+      za ? el("button", { class: "bigbtn", style: "margin-top:auto", onclick: () => { location.hash = "#takes"; openScene(za.scene.id); } }, `Compare takes for ${za.scene.scene}`) : null].filter(Boolean));
+  }
+  MP.play = async () => {
+    TK.stop(); await ensureAudio(); applyMix();
+    MP.playing = true; $("#mp-play").textContent = "❚❚";
+    const all = [...MP.audios.values()]; const t0 = all[0]?.currentTime || 0;
+    all.forEach(a => { a.currentTime = t0 % (a.duration || 1e9); a.play().catch(() => {}); });
+    const tick = () => {
+      const a = all[0]; $("#mp-clock").textContent = fmt(a?.currentTime || 0);
+      const lv = MP.gains.reduce((s, g) => s + g, 0) ? Math.min(1, 0.55 + 0.35 * Math.sin(performance.now() / 180) * Math.max(...MP.gains)) : 0;
+      $("#mL").style.setProperty("--lv", `${lv * 100}%`); $("#mR").style.setProperty("--lv", `${lv * 96}%`);
+      if (MP.playing) MP.raf = requestAnimationFrame(tick);
+    }; tick();
+  };
+  MP.stop = () => { MP.playing = false; cancelAnimationFrame(MP.raf); for (const a of MP.audios.values()) a.pause(); $("#mp-play").textContent = "▶";
+    $("#mL").style.setProperty("--lv", "0%"); $("#mR").style.setProperty("--lv", "0%"); };
+  $("#mp-play").addEventListener("click", () => MP.playing ? MP.stop() : MP.play());
+  $("#map-pick").addEventListener("change", e => pickMap(e.target.value));
+  $("#live").addEventListener("change", e => { $("#chiron")?.setAttribute("visibility", e.target.checked ? "visible" : "hidden"); });
+  new ResizeObserver(() => drawMap()).observe($("#stage"));
+
+  // =============================== boot ===============================
+  (async () => {
+    try { LIB = await (await api("/v1/library")).json(); } catch { LIB = null; }
+    document.querySelectorAll(".nolib").forEach(n => n.hidden = !!LIB);
+    document.querySelectorAll(".tk, .mp, #view-takes .transport, #view-map .transport, .mp-head").forEach(n => n.style.display = LIB ? "" : "none");
+    $("#project-name").textContent = LIB ? LIB.title : "no library";
+    if (LIB) {
+      $("#map-pick").replaceChildren(...LIB.maps.map(m => el("option", { value: m.id, text: m.title })));
+      const lastMap = localStorage.getItem("patchbay.map");
+      if (LIB.maps.length) { $("#map-pick").value = LIB.maps.some(m => m.id === lastMap) ? lastMap : LIB.maps[0].id; pickMap($("#map-pick").value); }
+      const last = localStorage.getItem("patchbay.scene");
+      if (LIB.scenes.length) openScene(LIB.scenes.some(s => s.id === last) ? last : LIB.scenes[0].id);
+    }
+    route();
+  })();
 })();
 </script>
 </body>

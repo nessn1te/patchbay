@@ -33,6 +33,10 @@ class Settings:
     comfy_checkpoint: str = field(
         default_factory=lambda: os.environ.get("PATCHBAY_COMFY_CHECKPOINT", "sd_xl_base_1.0.safetensors")
     )
+    # Optional bed library (patchbay-library build) for the Takes and Map tabs. Holds your music: keep it out of git.
+    library_dir: Path | None = field(
+        default_factory=lambda: _env_path("PATCHBAY_LIBRARY", "") if os.environ.get("PATCHBAY_LIBRARY") else None
+    )
     max_queue: int = field(default_factory=lambda: int(os.environ.get("PATCHBAY_MAX_QUEUE", "32")))
     max_seconds: float = field(default_factory=lambda: float(os.environ.get("PATCHBAY_MAX_SECONDS", "120")))
     # Optional shared secret. When set, every /v1 call needs header "Authorization: Bearer <token>".

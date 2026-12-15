@@ -38,8 +38,37 @@ flowchart LR
 
 ## Web UI
 
-Open the API's address in a browser (e.g. `http://localhost:8000`) for a one-page front end:
+Open the API's address in a browser (e.g. `http://localhost:8000`) for a one-page front end with three tabs.
 
+### Takes
+Every scene's beds in one place: the hand-scored **Original** on top, then each generated take (seed,
+strength, caption words) and your own paint-over, all on one shared playhead. The picked take is starred.
+Flip between them mid-play with the Original / A / B switch or the number keys, so the comparison is always
+in time. Press **☆ Make this my pick** (or `P`) to star your favorite; it's saved in the library's
+`picks.json`, so rebuilding the library keeps it, and an "in game" badge still marks the take the game uses.
+**Put in the game** (two clicks) writes that take over the scene's bed file in your game as Ogg Vorbis with
+the same name, so every Audio Zones map that plays the bed hears it. The file it replaces is copied to your
+backups folder first, and the Map tab plays whatever is in the game.
+"Make more takes like this" opens Generate with the same scene, seed and strength filled in.
+
+### Map
+A read-only top-down view of each Audio Zones map from the game: every zone drawn to scale with its name, its
+fade ring and the bed it plays (and which take). Click a zone to hear it alone, or drag the Chiron marker
+around to hear the zones crossfade the way they do in the game. Editing stays in Godot; when a top-down
+picture of the level exists it is drawn underneath, otherwise a 5 m grid.
+
+Takes and Map read a **bed library**, a folder of MP3s, waveforms and zone maps built from your files:
+
+```bash
+patchbay-library demo ./library              # small demo made with the mock synth
+patchbay-library build library.json ./library  # your own: scenes, originals, takes, picks, .tscn maps
+PATCHBAY_LIBRARY=./library patchbay-api
+```
+
+The library is served read-only (`GET /v1/library`, `GET /v1/library/files/...`) and is never committed;
+the build config points at your own audio and Godot project.
+
+### Generate
 1. **Pick a patch** (or "no patch" for the bare model): audio beds or character images.
 2. **Describe the take**: tap a Killing Chiron level and scene, or write your own words. The box underneath
    shows the exact caption the model will read, with the trained trigger words highlighted.
@@ -64,6 +93,9 @@ written to disk, so finished takes survive restarts.
 | `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
 | `POST /v1/images` | Queue a character image (SDXL or a ComfyUI workflow + LoRA) |
 | `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
+| `PUT /v1/library/scenes/{id}/pick` | Star your favorite take for a scene |
+| `POST /v1/library/scenes/{id}/send-to-game` | Write a take over the game's bed file (old one backed up first) |
+| `GET /v1/library` | The bed library (scenes, originals, takes, picks, zone maps), if `PATCHBAY_LIBRARY` is set |
 | `POST /v1/beds/preview` | Show the caption, tempo and key a bed request would use, without queueing it |
 | `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
 | `GET /` | The web UI |
@@ -158,7 +190,7 @@ GPU and runs the same demo client. Run it as "Save Version" so the takes persist
 **Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
 
 ## Tests
-`pytest` (20 tests): API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+`pytest` (27 tests): bed library and Godot map reading, API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
 seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
 beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
 hitting its loudness target, the web UI page plus its caption preview, and the ComfyUI backend filling a saved workflow (patch and base)

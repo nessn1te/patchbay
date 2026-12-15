@@ -8,6 +8,10 @@
     DELETE /v1/jobs/{id}     cancel a queued job
     POST /v1/beds/preview    show the caption, tempo and key a bed request would use (queues nothing)
     GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
+    GET  /v1/library         the bed library (scenes, original, takes, pick, zone maps) if PATCHBAY_LIBRARY is set
+    PUT  /v1/library/scenes/{id}/pick  mark your favorite take for a scene (saved in the library's picks.json)
+    POST /v1/library/scenes/{id}/send-to-game  write a take over the game's bed file (old one backed up)
+    GET  /v1/library/files/{path}  a library file (MP3, map picture)
     GET  /                   the web UI (patchbay/web/index.html)
 """
 from __future__ import annotations
@@ -26,7 +30,8 @@ from . import __version__
 from .backends import AudioSpec, ImageSpec, build_backends
 from .config import Settings, get_settings
 from .jobs import JobQueue, QueueFull
-from .models import BedRequest, ImageRequest
+from .models import BedRequest, ImageRequest, PickRequest
+from .library import MEDIA, Library
 from .presets import LEVELS, get_level
 
 WEB_UI = Path(__file__).parent / "web" / "index.html"
@@ -177,6 +182,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, f"Job is {q(request).jobs[job_id].state.value}, no output yet")
         media = "audio/wav" if path.suffix == ".wav" else "image/png"
         return FileResponse(path, media_type=media, filename=f"{job_id}{path.suffix}")
+
+    library = Library(s.library_dir) if s.library_dir else None
+
+    @app.get("/v1/library", dependencies=[Depends(auth)])
+    def get_library() -> dict:
+        if library is None or not library.exists:
+            raise HTTPException(404, "No bed library on this server. Build one with `patchbay-library` "
+                                     "and start the API with PATCHBAY_LIBRARY=<folder>.")
+        return library.load()
+
+    @app.put("/v1/library/scenes/{scene_id}/pick", dependencies=[Depends(auth)])
+    def set_pick(scene_id: str, body: PickRequest) -> dict:
+        if library is None or not library.exists:
+            raise HTTPException(404, "No bed library on this server")
+        try:
+            library.set_pick(scene_id, body.take)
+        except KeyError:
+            raise HTTPException(404, f"No take {body.take!r} in scene {scene_id!r}") from None
+        return {"scene": scene_id, "pick": body.take}
+
+    @app.post("/v1/library/scenes/{scene_id}/send-to-game", dependencies=[Depends(auth)])
+    def send_to_game(scene_id: str, body: PickRequest) -> dict:
+        if library is None or not library.exists:
+            raise HTTPException(404, "No bed library on this server")
+        try:
+            return library.send_to_game(scene_id, body.take)
+        except KeyError:
+            raise HTTPException(404, f"No take {body.take!r} in scene {scene_id!r}") from None
+        except (ValueError, ImportError) as e:
+            raise HTTPException(409, str(e)) from None
+
+    @app.get("/v1/library/files/{rel:path}", dependencies=[Depends(auth)])
+    def library_file(rel: str) -> FileResponse:
+        p = library.file(rel) if library else None
+        if p is None:
+            raise HTTPException(404, "No such library file")
+        return FileResponse(p, media_type=MEDIA[p.suffix.lower()])
 
     return app
 
