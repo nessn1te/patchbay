@@ -68,7 +68,10 @@ PY=/root/ACE-Step-1.5/.venv/bin/python
 if [ "${PATCHBAY_JOB:-demo}" = beds ]; then
   # Full level beds: every scene, one seed, loop-ready. BEDS_SEED / BEDS_SECONDS / BEDS_XFADE / BEDS_LEVELS.
   BEDS_OUT=$WORK/beds $PY /root/patchbay/kaggle/render_beds.py
-  for f in $WORK/beds/loops/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+  # Batches can be loops, short sketches (loop: false) or both, so skip a folder that got nothing.
+  shopt -s nullglob
+  for f in $WORK/beds/loops/*.wav $WORK/beds/sketches/*.wav; do ffmpeg -v error -y -i "$f" -b:a 192k "${f%.wav}.mp3"; done
+  shopt -u nullglob
 else
   PATCHBAY_TAKES="$OUT" $PY /root/patchbay/kaggle/demo_client.py
   # Smaller copies to listen to and share
