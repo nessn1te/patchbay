@@ -50,8 +50,11 @@ def grid_specs(levels: list[dict]) -> list[dict]:
 
 def main() -> None:
     """Grid mode by default; BEDS_BATCH=<file.json> renders a hand-written list instead. Each batch entry:
-    {"name", "level", "scene", "seed", "strength"?, "steps"?, "prompt"? (extra words), "seconds"?, "loop"?}.
-    loop=false makes a quick sketch (saved to sketches/, no seam fold)."""
+    {"name", "level", "scene", "seed", "strength"?, "steps"?, "prompt"? (extra words), "seconds"?, "loop"?,
+     "source"?, "cover_strength"?, "melody"?}.
+    loop=false makes a quick sketch (saved to sketches/, no seam fold). "source" builds the bed from an album
+    piece in the server's source folder (kaggle/prep_sources.py), so it keeps the song's chords and melody;
+    the take is then as long as the piece."""
     raw, loops, sketches = OUT / "raw", OUT / "loops", OUT / "sketches"
     raw.mkdir(parents=True, exist_ok=True)
     with httpx.Client(base_url=API, timeout=60) as c:
@@ -69,6 +72,9 @@ def main() -> None:
                     "patch": PATCH, "strength": sp["strength"], "steps": sp["steps"]}
             if sp["prompt"]:
                 body["prompt"] = sp["prompt"]
+            for k in ("source", "cover_strength", "melody"):
+                if sp.get(k) is not None:
+                    body[k] = sp[k]
             jobs.append((sp, c.post("/v1/beds", json=body).json()))
         print(f"queued {len(jobs)} beds", flush=True)
         report = []
@@ -93,7 +99,8 @@ def main() -> None:
             print(f"  {name}  {job.get('seconds_taken')}s GPU  {secs:.1f}s  seed {seed_used}", flush=True)
             report.append({"name": name, "state": "done", "caption": job.get("caption"), "seed_used": seed_used,
                            "strength": sp["strength"], "steps": sp["steps"], "seconds": round(secs, 2),
-                           "loop": sp["loop"], "gpu_seconds": job.get("seconds_taken")})
+                           "loop": sp["loop"], "gpu_seconds": job.get("seconds_taken"),
+                           **{k: sp[k] for k in ("source", "cover_strength", "melody") if sp.get(k) is not None}})
     (OUT / "beds.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

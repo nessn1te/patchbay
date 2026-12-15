@@ -30,7 +30,7 @@ uv run acestep-download --model acestep-v15-base --dir /root/checkpoints 2>&1 | 
 
 # patchbay code
 if [ -n "${PATCHBAY_GIT_URL:-}" ]; then
-  git clone --depth 1 "$PATCHBAY_GIT_URL" /root/patchbay
+  git clone --depth 1 ${PATCHBAY_GIT_REF:+--branch "$PATCHBAY_GIT_REF"} "$PATCHBAY_GIT_URL" /root/patchbay
 else
   PYPROJ=$(grep -rl --include=pyproject.toml 'name = "patchbay"' "$INPUT_ROOT" 2>/dev/null | head -1)
   [ -n "$PYPROJ" ] || { echo "patchbay code not found under $INPUT_ROOT"; exit 1; }
@@ -51,6 +51,9 @@ fi
 ln -sfn "$PATCH_SRC" /root/patches/audio/chiron
 echo "patches:"; ls -la /root/patches/audio; echo "chiron -> $PATCH_SRC"
 
+# Album pieces for beds built from the songs (kaggle/prep_sources.py writes them here).
+export PATCHBAY_SOURCE_DIR=${PATCHBAY_SOURCE_DIR:-$WORK/sources}; mkdir -p "$PATCHBAY_SOURCE_DIR"
+echo "sources:"; ls "$PATCHBAY_SOURCE_DIR"
 export PATCHBAY_BACKEND=acestep PATCHBAY_ACESTEP_ROOT=/root/ACE-Step-1.5 \
        PATCHBAY_PATCH_DIR=/root/patches PATCHBAY_OUTPUT_DIR=/root/outputs PATCHBAY_MAX_SECONDS=${PATCHBAY_MAX_SECONDS:-180}
 nohup /root/ACE-Step-1.5/.venv/bin/patchbay-api --host 127.0.0.1 --port 8000 > "$OUT/api.log" 2>&1 &

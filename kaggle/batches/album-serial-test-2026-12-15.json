@@ -1,0 +1,8 @@
+[
+ {"name": "SERIAL-A-loose-c03",          "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "seconds": 40, "loop": false, "source": "serial_music_40s.wav",    "cover_strength": 0.3, "melody": 0.0},
+ {"name": "SERIAL-B-middle-c05",         "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "seconds": 40, "loop": false, "source": "serial_music_40s.wav",    "cover_strength": 0.5, "melody": 0.0},
+ {"name": "SERIAL-C-middle-tune-c05-m02","level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "seconds": 40, "loop": false, "source": "serial_music_40s.wav",    "cover_strength": 0.5, "melody": 0.2},
+ {"name": "SERIAL-D-close-c08-m02",      "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "seconds": 40, "loop": false, "source": "serial_music_40s.wav",    "cover_strength": 0.8, "melody": 0.2},
+ {"name": "SERIAL-E-voice-c05-m02",      "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "seconds": 40, "loop": false, "source": "serial_musicvox_40s.wav", "cover_strength": 0.5, "melody": 0.2},
+ {"name": "SERIAL-F-no-lora-c05-m02",    "level": 6, "scene": "snow", "seed": 777, "strength": 0.0, "seconds": 40, "loop": false, "source": "serial_music_40s.wav",    "cover_strength": 0.5, "melody": 0.2}
+]

@@ -30,6 +30,12 @@ class BedRequest(BaseModel):
     patch: str | None = Field("chiron", max_length=64, description="LoRA patch name, or null for the bare base model.")
     strength: float = Field(1.0, ge=0, le=2, description="Patch amount (LoRA scale). 0 = base sound, 1 = as trained.")
     steps: int = Field(50, ge=1, le=200, description="Diffusion steps (GPU backend).")
+    source: str | None = Field(None, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._ -]*$",
+                               description="Build from this album piece (a file in the server's source folder) "
+                                           "instead of from words alone. The take keeps its chords and melody.")
+    cover_strength: float = Field(0.5, ge=0, le=1, description="How closely a source-built take follows the "
+                                                                "source: 1 = close, 0 = words only.")
+    melody: float = Field(0.0, ge=0, le=1, description="Hold the source's tune harder (0 = off; 0.1-0.3 suggested).")
 
     @model_validator(mode="after")
     def _need_something(self) -> "BedRequest":

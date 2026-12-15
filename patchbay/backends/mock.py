@@ -139,9 +139,16 @@ class MockBackend(Backend):
 
     def generate_audio(self, spec: AudioSpec, out_path: Path) -> dict[str, Any]:
         self._check("audio", spec.patch)
-        audio = render_bed(spec.duration, spec.bpm or 95, spec.key, spec.seed, character=spec.strength if spec.patch else 0.0)
+        # A source-built take changes with the source and its knobs, like the real cover task would.
+        seed = spec.seed
+        if spec.source:
+            seed = (seed + zlib.crc32(f"{Path(spec.source).name}|{spec.cover_strength}|{spec.melody}".encode())) % 2**31
+        audio = render_bed(spec.duration, spec.bpm or 95, spec.key, seed, character=spec.strength if spec.patch else 0.0)
         write_wav(out_path, audio)
-        return {"sample_rate": SR, "seconds": round(len(audio) / SR, 2), "mock": True}
+        meta = {"sample_rate": SR, "seconds": round(len(audio) / SR, 2), "mock": True}
+        if spec.source:
+            meta.update(source=Path(spec.source).name, cover_strength=spec.cover_strength, melody=spec.melody)
+        return meta
 
     def generate_image(self, spec: ImageSpec, out_path: Path) -> dict[str, Any]:
         self._check("image", spec.patch)

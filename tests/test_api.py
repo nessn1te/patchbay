@@ -115,3 +115,25 @@ def test_web_ui_and_caption_preview(settings):
         p = c.post("/v1/beds/preview", json={"level": 6, "scene": "snow"}).json()
         assert p["caption"].endswith("level 6 Serial, snow, 145 BPM") and p["bpm"] == 145
         assert c.get("/v1/jobs").json() == []  # a preview queues nothing
+
+
+def test_bed_built_from_an_album_piece(settings, tmp_path):
+    from dataclasses import replace
+
+    src = tmp_path / "sources"
+    src.mkdir()
+    (src / "serial_music.wav").write_bytes(b"RIFF")
+    s = replace(settings, source_dir=src)
+    with TestClient(create_app(s)) as c:
+        assert c.get("/v1/sources").json() == ["serial_music.wav"]
+        body = {"level": 6, "scene": "snow", "duration": 4, "seed": 777, "source": "serial_music.wav"}
+        ids = [c.post("/v1/beds", json={**body, **extra}).json()["id"]
+               for extra in ({}, {}, {"cover_strength": 0.8}, {"source": None})]
+        done = [wait(c, i) for i in ids]
+        assert all(d["state"] == "done" for d in done)
+        assert done[0]["meta"]["source"] == "serial_music.wav" and done[0]["meta"]["cover_strength"] == 0.5
+        a, b, closer, words = (c.get(d["output_url"]).content for d in done)
+        assert a == b and a != closer and a != words
+        assert c.post("/v1/beds", json={**body, "source": "nope.wav"}).status_code == 404
+        assert c.post("/v1/beds", json={**body, "source": "../secrets.wav"}).status_code == 422
+        assert c.post("/v1/beds", json={**body, "cover_strength": 1.5}).status_code == 422

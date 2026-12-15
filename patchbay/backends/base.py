@@ -18,6 +18,11 @@ class AudioSpec:
     patch: str | None = None
     strength: float = 1.0  # how hard the patch is applied (LoRA scale), like a wet/dry knob
     steps: int = 50
+    # Build from a piece of the album instead of from words alone (ACE-Step "cover" mode). The take keeps the
+    # source's chords, melody and structure and re-plays them in the patch's sound; its length is the source's.
+    source: str | None = None  # absolute path on the server
+    cover_strength: float = 0.5  # share of the steps that listen to the source: 1 = stays close, 0 = words only
+    melody: float = 0.0          # start from the source itself (cover_noise_strength): 0 = off, 0.1-0.3 holds the tune
 
 
 @dataclass

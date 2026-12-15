@@ -18,6 +18,7 @@ songs and hand-scored level beds, and patchbay is how the game's tools and AI ag
 | The notes you play | The caption, e.g. `level 3 Tell Me, rooftop, 95 BPM, A minor` |
 | Which take you keep | The seed: same seed + same patch = the same take, every time |
 | Wet/dry knob | `strength`: 0 is the bare synth, 1 is the patch as trained |
+| Re-amping a part from the record | `source`: build the bed from a piece of the album, so it keeps the song's chords and melody |
 | The rack | The **API**: a server with a job queue, packaged in Docker |
 | A MIDI controller for agents | The **MCP server**: tools like `make_bed(level=3)` |
 | The edit + mastering chain | The **media pipeline**: FFmpeg trims, loudness, previews |
@@ -90,6 +91,7 @@ written to disk, so finished takes survive restarts.
 | Endpoint | What it does |
 |---|---|
 | `POST /v1/beds` | Queue a bed: `{"level": 3, "scene": "rooftop", "duration": 30, "seed": 1234}` |
+| `POST /v1/beds` + `"source"` | Build the bed from an album piece in `PATCHBAY_SOURCE_DIR` (ACE-Step cover mode). `cover_strength` 0-1 = how closely it follows the piece, `melody` 0-1 = hold the tune harder. `GET /v1/sources` lists the pieces |
 | `POST /v1/beds/ab` | Queue the same caption and seed through the base model **and** the patch, to hear only what the patch changes |
 | `POST /v1/images` | Queue a character image (SDXL or a ComfyUI workflow + LoRA) |
 | `GET /v1/jobs/{id}` · `/output` · `DELETE` | Poll, download the WAV/PNG, cancel while queued |
@@ -99,6 +101,12 @@ written to disk, so finished takes survive restarts.
 | `POST /v1/beds/preview` | Show the caption, tempo and key a bed request would use, without queueing it |
 | `GET /v1/levels` · `/v1/patches` · `/healthz` | Level presets, loaded patches, model + queue status |
 | `GET /` | The web UI |
+
+#### Beds that sound like the album, not just its texture
+A LoRA learns an album's *sound* (tone, space, mix). It doesn't learn the songs, so a words-only bed has the
+album's colour but none of its chords or tunes. A source-built bed starts from the song: `kaggle/prep_sources.py`
+splits a song with Demucs (or takes your own stems), drops drums (and optionally vocals), cuts the busiest
+stretch to bed length, and the patch re-plays it. One-click Colab test: `kaggle/album_beds_colab.ipynb`.
 
 Backends are chosen with `PATCHBAY_BACKEND`:
 - `mock` (default): a small numpy synth that makes real, playable beds from the same inputs (tempo, key,

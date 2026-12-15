@@ -37,6 +37,9 @@ class Settings:
     library_dir: Path | None = field(
         default_factory=lambda: _env_path("PATCHBAY_LIBRARY", "") if os.environ.get("PATCHBAY_LIBRARY") else None
     )
+    # Album pieces a bed can be built from (cover mode): plain audio files, asked for by file name. Your music: keep
+    # it out of git. kaggle/prep_sources.py makes them (drums and vocals removed, cut to bed length).
+    source_dir: Path = field(default_factory=lambda: _env_path("PATCHBAY_SOURCE_DIR", "./sources"))
     max_queue: int = field(default_factory=lambda: int(os.environ.get("PATCHBAY_MAX_QUEUE", "32")))
     max_seconds: float = field(default_factory=lambda: float(os.environ.get("PATCHBAY_MAX_SECONDS", "120")))
     # Optional shared secret. When set, every /v1 call needs header "Authorization: Bearer <token>".

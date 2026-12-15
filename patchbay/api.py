@@ -6,6 +6,7 @@
     GET  /v1/jobs/{id}       poll a job
     GET  /v1/jobs/{id}/output  download the WAV/PNG
     DELETE /v1/jobs/{id}     cancel a queued job
+    GET  /v1/sources         album pieces a bed can be built from ("source" on /v1/beds keeps their chords and melody)
     POST /v1/beds/preview    show the caption, tempo and key a bed request would use (queues nothing)
     GET  /v1/jobs, /v1/levels, /v1/patches, /healthz
     GET  /v1/library         the bed library (scenes, original, takes, pick, zone maps) if PATCHBAY_LIBRARY is set
@@ -37,8 +38,18 @@ from .presets import LEVELS, get_level
 WEB_UI = Path(__file__).parent / "web" / "index.html"
 
 
-def bed_spec(req: BedRequest, max_seconds: float) -> tuple[AudioSpec, str]:
-    """Turn a request into what the model plays: the caption plus tempo, key and seed."""
+def source_path(name: str, source_dir: Path) -> Path:
+    """An album piece from the server's source folder, by file name only (no paths)."""
+    p = (source_dir / name).resolve()
+    if p.parent != source_dir.resolve() or not p.is_file():
+        have = sorted(f.name for f in source_dir.iterdir() if f.is_file()) if source_dir.is_dir() else []
+        raise HTTPException(404, f"No source {name!r}. Available: {have or 'none'}")
+    return p
+
+
+def bed_spec(req: BedRequest, max_seconds: float, source_dir: Path | None = None) -> tuple[AudioSpec, str]:
+    """Turn a request into what the model plays: the caption plus tempo, key and seed (and the album piece to
+    build from, if any)."""
     if req.duration > max_seconds:
         raise HTTPException(422, f"duration is capped at {max_seconds:g}s on this server")
     bpm, key = req.bpm, req.key
@@ -51,6 +62,9 @@ def bed_spec(req: BedRequest, max_seconds: float) -> tuple[AudioSpec, str]:
     seed = req.seed if req.seed is not None else random.randrange(2**31)
     spec = AudioSpec(caption=caption, duration=req.duration, seed=seed, bpm=bpm, key=key,
                      patch=req.patch, strength=req.strength, steps=req.steps)
+    if req.source:
+        spec.source = str(source_path(req.source, source_dir or Path("./sources")))
+        spec.cover_strength, spec.melody = req.cover_strength, req.melody
     return spec, caption
 
 
@@ -126,15 +140,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def patches(request: Request) -> dict:
         return {kind: b.list_patches(kind) for kind, b in request.app.state.backends.items()}
 
+    @app.get("/v1/sources", dependencies=[Depends(auth)])
+    def sources() -> list[str]:
+        """Album pieces a bed can be built from (pass one as "source")."""
+        d = s.source_dir
+        return sorted(f.name for f in d.iterdir() if f.is_file() and not f.name.startswith(".")) if d.is_dir() else []
+
     @app.post("/v1/beds", status_code=202, dependencies=[Depends(auth)])
     def make_bed(req: BedRequest, request: Request) -> dict:
-        spec, caption = bed_spec(req, s.max_seconds)
+        spec, caption = bed_spec(req, s.max_seconds, s.source_dir)
         return submit(request, "audio", req.model_dump(), spec, caption)
 
     @app.post("/v1/beds/preview", dependencies=[Depends(auth)])
     def preview_bed(req: BedRequest) -> dict:
         """What the model would be told, without queueing anything (the UI shows this live)."""
-        spec, caption = bed_spec(req.model_copy(update={"seed": req.seed or 0}), s.max_seconds)
+        spec, caption = bed_spec(req.model_copy(update={"seed": req.seed or 0}), s.max_seconds, s.source_dir)
         return {"caption": caption, "bpm": spec.bpm, "key": spec.key, "max_seconds": s.max_seconds}
 
     @app.post("/v1/beds/ab", status_code=202, dependencies=[Depends(auth)])
@@ -142,10 +162,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Same caption and seed through the bare synth and through the patch, so you hear only the patch."""
         if not req.patch:
             raise HTTPException(422, "Name the patch to compare against the base model")
-        spec, caption = bed_spec(req, s.max_seconds)
+        spec, caption = bed_spec(req, s.max_seconds, s.source_dir)
         patched = submit(request, "audio", req.model_dump(), spec, caption)
         base_req = req.model_copy(update={"patch": None, "seed": spec.seed})
-        base_spec, _ = bed_spec(base_req, s.max_seconds)
+        base_spec, _ = bed_spec(base_req, s.max_seconds, s.source_dir)
         base = submit(request, "audio", base_req.model_dump(), base_spec, caption)
         return {"seed": spec.seed, "caption": caption, "base": base, "patch": patched}
 

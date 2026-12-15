@@ -89,6 +89,7 @@ class AceStepBackend(Backend):
                     caption=spec.caption, lyrics=spec.lyrics, instrumental=spec.lyrics.strip() == "[Instrumental]",
                     bpm=spec.bpm, keyscale=spec.key or "", duration=spec.duration, inference_steps=spec.steps,
                     seed=seed, thinking=False, use_cot_metas=False, use_cot_caption=False, use_cot_language=False,
+                    **self._cover_args(spec),
                 )
                 config = GenerationConfig(batch_size=1, use_random_seed=False, seeds=[seed], audio_format="wav")
                 with tempfile.TemporaryDirectory() as tmp:
@@ -102,8 +103,21 @@ class AceStepBackend(Backend):
                     print(f"[patchbay] seed {seed}: NaN/Inf latents, retrying", flush=True)
             else:
                 raise RuntimeError(f"ACE-Step failed after {NAN_RETRIES + 1} seeds: {last}")
-        return {"model": self.model, "patch": spec.patch, "strength": spec.strength,
+        meta = {"model": self.model, "patch": spec.patch, "strength": spec.strength,
                 "seed_used": seed, "nan_retries": seed - spec.seed}
+        if spec.source:
+            meta.update(source=Path(spec.source).name, cover_strength=spec.cover_strength, melody=spec.melody)
+        return meta
+
+    @staticmethod
+    def _cover_args(spec: AudioSpec) -> dict[str, Any]:
+        """Words-only takes need nothing extra. A take built from album audio runs ACE-Step's cover task: the
+        source is turned into the model's own musical code (melody, chords, rhythm, arrangement) and the patch
+        re-plays it. ACE-Step locks the length to the source, so cut the source to the bed length first."""
+        if not spec.source:
+            return {}
+        return {"task_type": "cover", "src_audio": spec.source,
+                "audio_cover_strength": spec.cover_strength, "cover_noise_strength": spec.melody}
 
     def describe(self) -> dict[str, Any]:
         return {"backend": self.name, "gpu": True, "model": self.model, "loaded": self._h is not None,
