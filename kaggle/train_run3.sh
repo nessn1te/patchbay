@@ -73,7 +73,7 @@ mkdir -p /root/run3work/sources && cp "$DATA/l6-snow-bed.wav" /root/run3work/sou
 curl -sLo /root/serve_gpu.sh https://raw.githubusercontent.com/nessn1te/patchbay/album-beds/kaggle/serve_gpu.sh
 INPUT_ROOT=$OUT/patch WORK=/root/run3work PATCHBAY_GIT_URL=https://github.com/nessn1te/patchbay PATCHBAY_GIT_REF=album-beds \
   PATCHBAY_JOB=beds PATCHBAY_ACESTEP_DTYPE=float32 PATCHBAY_SOURCE_DIR=/root/run3work/sources \
-  BEDS_BATCH=/root/patchbay/kaggle/batches/run3-test-2026-12-16.json bash /root/serve_gpu.sh
+  BEDS_BATCH=/root/patchbay/kaggle/batches/run3-test-2026-12-16.json bash /root/serve_gpu.sh < /dev/null
 cp -r /root/run3work/beds $OUT/beds; cp /root/run3work/takes/*.log $OUT/ 2>/dev/null
 cd /kaggle/working && zip -qr chiron_run3.zip out -x 'out/patch/*' && ls -la chiron_run3.zip out/beds/sketches
 echo "== done $(date -u)"
