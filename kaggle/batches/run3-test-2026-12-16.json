@@ -1,0 +1,9 @@
+[
+ {"name": "R3-snow-s777-str08",     "level": 6, "scene": "snow",     "seed": 777, "strength": 0.8, "seconds": 40, "loop": false},
+ {"name": "R3-snow-s777-str10",     "level": 6, "scene": "snow",     "seed": 777, "strength": 1.0, "seconds": 40, "loop": false},
+ {"name": "R3-snow-s222-str10",     "level": 6, "scene": "snow",     "seed": 222, "strength": 1.0, "seconds": 40, "loop": false},
+ {"name": "R3-rooftop-s777-str10",  "level": 3, "scene": "rooftop",  "seed": 777, "strength": 1.0, "seconds": 40, "loop": false},
+ {"name": "R3-seacave-s777-str10",  "level": 7, "scene": "sea cave", "seed": 777, "strength": 1.0, "seconds": 40, "loop": false},
+ {"name": "R3-snowbed-variation-c05", "level": 6, "scene": "snow",   "seed": 777, "strength": 1.0, "seconds": 24.8, "loop": false,
+  "source": "snowbed.wav", "cover_strength": 0.5, "melody": 0.2, "no_tempo": true}
+]
