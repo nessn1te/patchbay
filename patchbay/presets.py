@@ -41,10 +41,10 @@ LEVELS: dict[int, Level] = {
     1: Level(1, "Wanted", 93, "E minor", ("attic", "hallway", "kitchen", "yard", "river path", "river fort")),
     2: Level(2, "Likeness", 100, "G minor", ("church", "lake", "playplace")),
     3: Level(3, "Tell Me", 95, "A minor", ("basement", "rooftop", "subway")),
-    4: Level(4, "Martian Hands", 142, "D major", ("desert", "road", "ship")),
-    5: Level(5, "Haunting", 90, None, ("drive", "playground", "town")),
-    6: Level(6, "Serial", 145, None, ("loop", "snow")),
-    7: Level(7, "Butterfly Moon", 120, None, ("beach", "bluff", "sea cave")),
+    4: Level(4, "Martian Hands", 142, "E minor", ("desert", "road", "ship")),
+    5: Level(5, "Haunting", 90, "D minor", ("drive", "playground", "town")),
+    6: Level(6, "Serial", 145, "A minor", ("loop", "snow")),
+    7: Level(7, "Butterfly Moon", 120, "E minor", ("beach", "bluff", "sea cave")),
 }
 
 

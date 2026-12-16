@@ -24,9 +24,13 @@ DATA = sys.argv[1] + "/"
 # caption before the tempo, so the LoRA learns what each word sounds like in these beds.
 LABELS = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
 bk = {r["File"]: r for r in csv.DictReader(open(DATA + "key_bpm.csv"))}
-def cap_end(c):  # the trailing ", 93 BPM, E minor" part of the original caption
-    parts = c.split(", "); end = [p for p in parts[-2:] if p.endswith(("BPM", "minor", "major"))]
-    return "".join(", " + p for p in end)
+# Tempo + key per level, every song in its minor key (Ness, Dec 16): the old labels had D major for
+# Martian Hands and no key for Haunting, Serial and Butterfly Moon.
+LEVEL_KEY = {"1": (93, "E minor"), "2": (100, "G minor"), "3": (95, "A minor"), "4": (142, "E minor"),
+             "5": (90, "D minor"), "6": (145, "A minor"), "7": (120, "E minor")}
+def cap_end(name):
+    bpm, key = LEVEL_KEY[name[1]]
+    return f", {bpm} BPM, {key}"
 samples = []
 for wav in sorted(glob.glob(DATA + "l[1-7]-*-bed.wav")):  # the handmade beds only
     base = wav[:-4]; name = os.path.basename(wav)
@@ -36,11 +40,11 @@ for wav in sorted(glob.glob(DATA + "l[1-7]-*-bed.wav")):  # the handmade beds on
         head, _, tail = cap.rpartition(", ")  # keep the tempo/key words at the end
         while tail.endswith("BPM") or tail.endswith("minor") or tail.endswith("major"):
             cap = head; head, _, tail = cap.rpartition(", ")
-        cap = cap + ", " + LABELS[name[:-4]] + cap_end(open(base + ".caption.txt").read().strip())
+        cap = cap + ", " + LABELS[name[:-4]] + cap_end(name)
     print(name, "->", cap)
     samples.append({"audio_path": wav, "filename": name, "caption": cap,
         "lyrics": "[Instrumental]", "is_instrumental": True,
-        "bpm": int(row["BPM"]) if row.get("BPM") else None, "keyscale": row.get("Key") or "", "timesignature": "4",
+        "bpm": LEVEL_KEY[name[1]][0], "keyscale": LEVEL_KEY[name[1]][1], "timesignature": "4",
         "custom_tag": "ness nite", "labeled": True})
 json.dump({"metadata": {"name": "chiron-beds", "custom_tag": "ness nite", "tag_position": "prepend",
            "num_samples": len(samples)}, "samples": samples}, open("/root/beds.json", "w"), indent=1)

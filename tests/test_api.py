@@ -113,7 +113,7 @@ def test_web_ui_and_caption_preview(settings):
         page = c.get("/")
         assert page.status_code == 200 and "<title>patchbay</title>" in page.text
         p = c.post("/v1/beds/preview", json={"level": 6, "scene": "snow"}).json()
-        assert p["caption"].endswith("level 6 Serial, snow, 145 BPM") and p["bpm"] == 145
+        assert p["caption"].endswith("level 6 Serial, snow, 145 BPM, A minor") and p["bpm"] == 145
         assert c.get("/v1/jobs").json() == []  # a preview queues nothing
 
 
