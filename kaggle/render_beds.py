@@ -72,7 +72,7 @@ def main() -> None:
                     "patch": PATCH, "strength": sp["strength"], "steps": sp["steps"]}
             if sp["prompt"]:
                 body["prompt"] = sp["prompt"]
-            for k in ("source", "cover_strength", "melody"):
+            for k in ("source", "cover_strength", "melody", "no_tempo"):
                 if sp.get(k) is not None:
                     body[k] = sp[k]
             jobs.append((sp, c.post("/v1/beds", json=body).json()))

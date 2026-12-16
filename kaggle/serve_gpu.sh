@@ -26,7 +26,10 @@ export PATH=$HOME/.local/bin:$PATH
 [ -d /root/ACE-Step-1.5 ] || git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /root/ACE-Step-1.5
 cd /root/ACE-Step-1.5 && uv sync -q
 mkdir -p /root/checkpoints && ln -sfn /root/checkpoints checkpoints
+# PATCHBAY_ACESTEP_MODEL picks the model (default acestep-v15-base; acestep-v15-sft is the cleaner fine-tune).
 uv run acestep-download --model acestep-v15-base --dir /root/checkpoints 2>&1 | tail -2
+M=${PATCHBAY_ACESTEP_MODEL:-acestep-v15-base}
+[ "$M" = acestep-v15-base ] || uv run acestep-download --model "$M" --dir /root/checkpoints 2>&1 | tail -2
 
 # patchbay code
 if [ -n "${PATCHBAY_GIT_URL:-}" ]; then

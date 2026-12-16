@@ -36,6 +36,8 @@ class BedRequest(BaseModel):
     cover_strength: float = Field(0.5, ge=0, le=1, description="How closely a source-built take follows the "
                                                                 "source: 1 = close, 0 = words only.")
     melody: float = Field(0.0, ge=0, le=1, description="Hold the source's tune harder (0 = off; 0.1-0.3 suggested).")
+    no_tempo: bool = Field(False, description="Leave the level's tempo out of the words and the settings, so a "
+                                              "source-built take follows the source's own timing.")
 
     @model_validator(mode="after")
     def _need_something(self) -> "BedRequest":

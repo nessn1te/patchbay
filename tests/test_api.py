@@ -137,3 +137,13 @@ def test_bed_built_from_an_album_piece(settings, tmp_path):
         assert c.post("/v1/beds", json={**body, "source": "nope.wav"}).status_code == 404
         assert c.post("/v1/beds", json={**body, "source": "../secrets.wav"}).status_code == 422
         assert c.post("/v1/beds", json={**body, "cover_strength": 1.5}).status_code == 422
+
+
+def test_no_tempo_leaves_the_bpm_out():
+    from patchbay.api import bed_spec
+    from patchbay.models import BedRequest
+
+    spec, caption = bed_spec(BedRequest(level=6, scene="snow"), 60)
+    assert "145 BPM" in caption and spec.bpm == 145
+    spec, caption = bed_spec(BedRequest(level=6, scene="snow", no_tempo=True), 60)
+    assert "BPM" not in caption and spec.bpm is None

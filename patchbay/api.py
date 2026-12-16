@@ -55,8 +55,8 @@ def bed_spec(req: BedRequest, max_seconds: float, source_dir: Path | None = None
     bpm, key = req.bpm, req.key
     if req.level is not None:
         lvl = get_level(req.level)
-        caption = lvl.caption(req.scene, req.prompt)
-        bpm, key = bpm or lvl.bpm, key or lvl.key
+        caption = lvl.caption(req.scene, req.prompt, tempo=not req.no_tempo)
+        bpm, key = (bpm if req.no_tempo else bpm or lvl.bpm), key or lvl.key
     else:
         caption = req.prompt or ""
     seed = req.seed if req.seed is not None else random.randrange(2**31)

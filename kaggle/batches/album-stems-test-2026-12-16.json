@@ -1,0 +1,6 @@
+[
+ {"name": "STEMS-A-close-c08",     "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "steps": 100, "seconds": 40,   "loop": false, "source": "serialabl_music_40s.wav", "cover_strength": 0.8, "melody": 0.2, "no_tempo": true},
+ {"name": "STEMS-B-closest-c10",   "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "steps": 100, "seconds": 40,   "loop": false, "source": "serialabl_music_40s.wav", "cover_strength": 1.0, "melody": 0.2, "no_tempo": true},
+ {"name": "STEMS-C-no-lora-c10",   "level": 6, "scene": "snow", "seed": 777, "strength": 0.0, "steps": 100, "seconds": 40,   "loop": false, "source": "serialabl_music_40s.wav", "cover_strength": 1.0, "melody": 0.2, "no_tempo": true},
+ {"name": "SNOWBED-D-closest-c10", "level": 6, "scene": "snow", "seed": 777, "strength": 0.8, "steps": 100, "seconds": 24.8, "loop": false, "source": "snowbed_25s.wav",         "cover_strength": 1.0, "melody": 0.2, "no_tempo": true}
+]

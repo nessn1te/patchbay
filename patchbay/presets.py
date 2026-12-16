@@ -24,13 +24,14 @@ class Level:
     key: str | None
     scenes: tuple[str, ...]
 
-    def caption(self, scene: str | None = None, extra: str | None = None) -> str:
+    def caption(self, scene: str | None = None, extra: str | None = None, tempo: bool = True) -> str:
         parts = [TRIGGER, BED_TAGS, BED_MOOD, f"level {self.number} {self.song}"]
         if scene:
             parts.append(scene)
         if extra:
             parts.append(extra)
-        parts.append(f"{self.bpm} BPM")
+        if tempo:
+            parts.append(f"{self.bpm} BPM")
         if self.key:
             parts.append(self.key)
         return ", ".join(parts)
