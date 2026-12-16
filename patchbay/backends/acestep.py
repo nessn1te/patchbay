@@ -59,6 +59,12 @@ class AceStepBackend(Backend):
         h = self._h
         h.dtype = torch.float32
         cast = [n for n, m in vars(h).items() if isinstance(m, torch.nn.Module) and m.float() is not None]
+        # Plain tensors made at start-up in float16 too, e.g. silence_latent, which the cover task's tokenizer
+        # pads the source with. Left in float16 it crashes cover takes ("c10::Half != float").
+        for n, t in list(vars(h).items()):
+            if isinstance(t, torch.Tensor) and t.is_floating_point() and t.dtype != torch.float32:
+                setattr(h, n, t.float())
+                cast.append(n)
         print("[patchbay] float32:", ", ".join(cast), flush=True)
 
     def _set_patch(self, patch: str | None, strength: float) -> None:
