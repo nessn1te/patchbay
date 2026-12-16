@@ -17,3 +17,4 @@ __pycache__/
 .env
 /library/
 *.peaks.json
+presets/

@@ -137,3 +137,28 @@ def test_bed_built_from_an_album_piece(settings, tmp_path):
         assert c.post("/v1/beds", json={**body, "source": "nope.wav"}).status_code == 404
         assert c.post("/v1/beds", json={**body, "source": "../secrets.wav"}).status_code == 422
         assert c.post("/v1/beds", json={**body, "cover_strength": 1.5}).status_code == 422
+
+
+def test_preset_bank_and_your_own(settings):
+    from patchbay import bank
+
+    assert len(bank.FACTORY) >= 96 and len({p.name for p in bank.FACTORY}) == len(bank.FACTORY)
+    assert {p.type for p in bank.FACTORY} == set(bank.TYPES)
+    with TestClient(create_app(settings)) as c:
+        b = c.get("/v1/presets").json()
+        assert "Chase" in b["types"] and "drone" in b["tags"]
+        snow = next(p for p in b["presets"] if p["name"] == "Snow Hush")
+        # the preset adds its words after yours and fills in the knobs you didn't set
+        prev = c.post("/v1/beds/preview", json={"level": 6, "scene": "snow", "prompt": "glass", "preset": snow["id"]}).json()
+        assert prev["caption"].index("glass") < prev["caption"].index("slow, spacious")
+        job = c.post("/v1/beds", json={"level": 6, "duration": 3, "seed": 1, "preset": "Snow Hush"}).json()
+        assert wait(c, job["id"])["state"] == "done"
+        assert c.post("/v1/beds", json={"level": 6, "preset": "nope"}).status_code == 404
+        # save your own, use it alone (no level needed), then delete it
+        mine = c.post("/v1/presets", json={"name": "Raft Drift", "type": "Calm", "tags": ["Water", " slow"],
+                                           "words": "lapping water, slow drift", "strength": 0.6}).json()
+        assert mine["bank"] == "Mine" and mine["tags"] == ["water", "slow"]
+        assert c.get("/v1/presets").json()["presets"][0]["name"] == "Raft Drift"
+        assert c.post("/v1/beds/preview", json={"preset": "mine:raft-drift"}).json()["caption"] == "lapping water, slow drift"
+        assert c.delete("/v1/presets/factory:snow-hush").status_code == 404
+        assert c.delete("/v1/presets/mine:raft-drift").status_code == 200

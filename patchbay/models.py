@@ -36,10 +36,12 @@ class BedRequest(BaseModel):
     cover_strength: float = Field(0.5, ge=0, le=1, description="How closely a source-built take follows the "
                                                                 "source: 1 = close, 0 = words only.")
     melody: float = Field(0.0, ge=0, le=1, description="Hold the source's tune harder (0 = off; 0.1-0.3 suggested).")
+    preset: str | None = Field(None, max_length=80, description="A preset id or name from /v1/presets. Adds its words; "
+                               "sets strength and steps unless you pass them.")
 
     @model_validator(mode="after")
     def _need_something(self) -> "BedRequest":
-        if self.level is None and not self.prompt:
+        if self.level is None and not self.prompt and not self.preset:
             raise ValueError("Give a level, a prompt, or both.")
         return self
 
@@ -80,3 +82,14 @@ class Job(BaseModel):
         if self.started_at and self.finished_at:
             d["seconds_taken"] = round(self.finished_at - self.started_at, 2)
         return d
+
+
+class PresetIn(BaseModel):
+    """Save your own preset (bank "Mine"). Same name replaces it."""
+
+    name: str = Field(min_length=1, max_length=60)
+    type: str = Field("Mine", max_length=30)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    words: str = Field("", max_length=300)
+    strength: float = Field(0.8, ge=0, le=2)
+    steps: int = Field(50, ge=1, le=200)

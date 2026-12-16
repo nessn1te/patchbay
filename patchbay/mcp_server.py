@@ -91,15 +91,26 @@ def build_server(api_url: str | None = None, token: str | None = None, save_dir:
     @mcp.tool()
     async def make_bed(level: int | None = None, scene: str | None = None, prompt: str | None = None,
                        duration: float = 30, seed: int | None = None, patch: str | None = "chiron",
-                       strength: float = 1.0, wait_seconds: float = 180) -> dict:
-        """Make a loopable instrumental bed. Example: level=3, scene="rooftop".
+                       strength: float | None = None, preset: str | None = None, wait_seconds: float = 180) -> dict:
+        """Make a loopable instrumental bed. Example: level=3, scene="rooftop", preset="Snow Hush".
         prompt adds words to the caption (or is the whole caption when no level is given).
-        strength is how hard the patch is applied: 0 = base sound, 1 = as trained.
+        preset is a name or id from list_presets: it adds its words and sets strength unless you pass one.
+        strength is how hard the patch is applied: 0 = base sound, 1 = as trained (default 1, or the preset's).
         Returns the job, with saved_to = local WAV path when it finished in time."""
         body = {"level": level, "scene": scene, "prompt": prompt, "duration": duration, "seed": seed,
-                "patch": patch, "strength": strength}
+                "patch": patch, "strength": strength, "preset": preset}
         job = await call("POST", "/v1/beds", json={k: v for k, v in body.items() if v is not None or k == "patch"})
         return await finish(job, wait_seconds)
+
+    @mcp.tool()
+    async def list_presets(type: str | None = None, tag: str | None = None, search: str | None = None) -> list[dict]:
+        """Browse bed presets (like a synth's patch browser). Filter by type (Calm, Chase, Dread...),
+        a character tag (drone, pulsing, glassy...) or a search word. Pass a preset's name to make_bed."""
+        b = await call("GET", "/v1/presets")
+        q = (search or "").lower()
+        return [p for p in b["presets"] if (not type or p["type"].lower() == type.lower())
+                and (not tag or tag.lower() in p["tags"])
+                and (not q or q in " ".join([p["name"], p["type"], p["words"], *p["tags"]]).lower())]
 
     @mcp.tool()
     async def compare_patch(level: int | None = None, scene: str | None = None, prompt: str | None = None,

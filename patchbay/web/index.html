@@ -207,6 +207,24 @@
   .legend div { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--dim); }
   .legend b { color: var(--text); display: block; }
   .small { font-size: 12px; color: var(--faint); }
+  /* ---------- preset browser ---------- */
+  .pbar { display: flex; gap: 6px; margin-bottom: 8px; }
+  .pbar input { flex: 1; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 16px; }
+  .pbar button { flex: none; }
+  .plist { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+  .prow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 10px;
+    border-bottom: 1px solid var(--line); cursor: pointer; }
+  .prow:last-child { border-bottom: 0; }
+  .prow:hover { background: var(--panel2); } .prow.on { background: #2a2016; box-shadow: inset 3px 0 0 var(--patch); }
+  .prow b { font-size: 14px; } .prow .meta { grid-column: 1; font-size: 12px; color: var(--faint); }
+  .prow .star { grid-row: span 2; background: none; border: 0; font-size: 18px; color: var(--faint); cursor: pointer; padding: 4px 6px; }
+  .prow .star.on { color: var(--wait); }
+  .pnow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--dim); }
+  .pnow b { color: var(--patch); }
+  .psave { display: none; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .psave.open { display: flex; }
+  .psave input, .psave select { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; font-size: 16px; min-width: 0; }
+  .psave input { flex: 1 1 140px; }
   /* ---------- top bar + views ---------- */
   header.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
   header.top .logo { font-weight: 800; font-size: 28px; letter-spacing: -.02em; }
@@ -390,6 +408,20 @@
       <div id="audio-fields">
         <div class="chips" id="levels"></div>
         <div class="chips sub" id="scenes"></div>
+        <label class="lab">Preset <span class="small">(a starting point: adds its words, sets strength and steps)</span></label>
+        <div class="pbar">
+          <input type="search" id="psearch" placeholder="Search presets, e.g. snow, chase, glassy" aria-label="Search presets">
+          <button class="chip" id="pfav" title="Show only favorites">★</button>
+        </div>
+        <div class="chips" id="ptypes"></div>
+        <div class="chips sub" id="ptags" style="margin-top:6px"></div>
+        <div class="plist" id="plist" role="listbox" aria-label="Presets"></div>
+        <div class="pnow" id="pnow"></div>
+        <div class="psave" id="psave">
+          <input id="pname" placeholder="Name your preset" maxlength="60">
+          <select id="ptype" aria-label="Preset type"></select>
+          <button class="chip" id="psave-go">Save</button>
+        </div>
         <label class="lab" for="prompt-audio">Extra words <span class="small">(optional with a level)</span></label>
         <textarea id="prompt-audio" placeholder="e.g. spacious, sparse, gentle dynamics"></textarea>
       </div>
@@ -534,7 +566,10 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
   const S = {
     kind: "audio", patches: { audio: [], image: [] }, patch: { audio: undefined, image: undefined },
     levels: [], level: null, scene: null, health: null,
+    bank: { types: [], tags: [], presets: [] }, preset: null, ptype: null, ptag: null, pfav: false,
   };
+  const favs = new Set(JSON.parse(localStorage.getItem("patchbay.favPresets") || "[]"));
+  const saveFavs = () => localStorage.setItem("patchbay.favPresets", JSON.stringify([...favs]));
   const token = $("#token");
   token.value = localStorage.getItem("patchbay.token") || "";
   token.addEventListener("input", () => { localStorage.setItem("patchbay.token", token.value); boot(); });
@@ -609,10 +644,62 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
     }
   }
 
+
+  // ---------------- presets (synth-style browser) ----------------
+  const setKnob = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input")); };
+  function loadPreset(p) {
+    if (S.preset === p.id) { S.preset = null; }
+    else { S.preset = p.id; setKnob("#strength", p.strength); setKnob("#steps", p.steps); }
+    renderPresets(); preview(); markStep(2);
+  }
+  function renderPresets() {
+    const B = S.bank, q = $("#psearch").value.trim().toLowerCase();
+    const types = [...B.types, ...new Set(B.presets.filter(p => !B.types.includes(p.type)).map(p => p.type))];
+    $("#ptypes").replaceChildren(el("button", { class: "chip" + (S.ptype === null ? " on" : ""), onclick: () => { S.ptype = null; renderPresets(); } }, "All types"),
+      ...types.map(t => el("button", { class: "chip" + (S.ptype === t ? " on" : ""), onclick: () => { S.ptype = S.ptype === t ? null : t; renderPresets(); } }, t)));
+    $("#ptags").replaceChildren(...B.tags.map(t => el("button", { class: "chip" + (S.ptag === t ? " on" : ""), onclick: () => { S.ptag = S.ptag === t ? null : t; renderPresets(); } }, t)));
+    $("#pfav").classList.toggle("on", S.pfav);
+    const list = B.presets.filter(p => (!S.ptype || p.type === S.ptype) && (!S.ptag || p.tags.includes(S.ptag)) && (!S.pfav || favs.has(p.id))
+      && (!q || [p.name, p.type, p.words, ...p.tags].join(" ").toLowerCase().includes(q)));
+    $("#plist").replaceChildren(...(list.length ? list.map(p => {
+      const star = el("button", { class: "star" + (favs.has(p.id) ? " on" : ""), title: "Favorite", "aria-label": "Favorite " + p.name,
+        onclick: e => { e.stopPropagation(); favs.has(p.id) ? favs.delete(p.id) : favs.add(p.id); saveFavs(); renderPresets(); } }, favs.has(p.id) ? "★" : "☆");
+      return el("div", { class: "prow" + (S.preset === p.id ? " on" : ""), role: "option", tabindex: "0", title: p.words,
+        onclick: () => loadPreset(p), onkeydown: e => { if (e.key === "Enter") loadPreset(p); } },
+        el("b", { text: p.name + (p.bank === "Mine" ? "  ·  mine" : "") }), star,
+        el("span", { class: "meta", text: `${p.type} · ${p.tags.join(", ")} · ${Number(p.strength).toFixed(2)}` }));
+    }) : [el("div", { class: "prow" }, el("span", { class: "meta", text: "No presets match." }))]));
+    const cur = B.presets.find(p => p.id === S.preset);
+    const kids = cur ? [el("span", {}, "Loaded: ", el("b", { text: cur.name })), el("button", { class: "chip", onclick: () => loadPreset(cur) }, "clear")] : [el("span", { text: `${B.presets.length} presets` })];
+    kids.push(el("button", { class: "chip", onclick: () => { $("#psave").classList.toggle("open"); $("#pname").focus(); } }, "＋ Save as preset"));
+    if (cur && cur.bank === "Mine") kids.push(el("button", { class: "chip", onclick: async () => {
+      try { await api(`/v1/presets/${encodeURIComponent(cur.id)}`, { method: "DELETE" }); S.preset = null; await loadBank(); } catch (e) { $("#err").textContent = "⚠ " + e.message; } } }, "Delete mine"));
+    $("#pnow").replaceChildren(...kids);
+  }
+  async function loadBank() {
+    try { S.bank = await api("/v1/presets"); } catch { S.bank = { types: [], tags: [], presets: [] }; }
+    $("#ptype").replaceChildren(...[...S.bank.types, "Mine"].map(t => el("option", { value: t, text: t })));
+    renderPresets();
+  }
+  $("#psearch").addEventListener("input", renderPresets);
+  $("#pfav").addEventListener("click", () => { S.pfav = !S.pfav; renderPresets(); });
+  $("#psave-go").addEventListener("click", async () => {
+    const name = $("#pname").value.trim();
+    if (!name) { $("#pname").focus(); return; }
+    const cur = S.bank.presets.find(p => p.id === S.preset);
+    const words = [$("#prompt-audio").value.trim(), cur?.words].filter(Boolean).join(", ");
+    try {
+      const saved = await api("/v1/presets", { method: "POST", body: JSON.stringify({ name, type: $("#ptype").value,
+        tags: cur ? cur.tags : [], words, strength: num("#strength"), steps: num("#steps") }) });
+      $("#psave").classList.remove("open"); $("#pname").value = "";
+      $("#prompt-audio").value = ""; S.preset = saved.id; await loadBank(); preview();
+    } catch (e) { $("#err").textContent = "⚠ " + e.message; }
+  });
+
   // ---------------- form -> request ----------------
   const num = id => Number($(id).value);
   function audioBody(patch) {
-    return { level: S.level, scene: S.scene, prompt: $("#prompt-audio").value.trim() || null,
+    return { level: S.level, scene: S.scene, prompt: $("#prompt-audio").value.trim() || null, preset: S.preset,
       seed: num("#seed"), patch, strength: num("#strength"), duration: num("#duration"), steps: num("#steps") };
   }
   function imageBody(patch) {
@@ -627,7 +714,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
       const out = $("#caption-text");
       if (S.kind === "image") { out.textContent = $("#prompt-image").value.trim() || "(write a prompt)"; return; }
       const b = audioBody(S.patch.audio);
-      if (b.level === null && !b.prompt) { out.textContent = "Pick a level, or write your own words."; return; }
+      if (b.level === null && !b.prompt && !b.preset) { out.textContent = "Pick a level, or write your own words."; return; }
       try {
         const p = await api("/v1/beds/preview", { method: "POST", body: JSON.stringify({ ...b, patch: null }) });
         out.replaceChildren(...highlight(p.caption));
@@ -911,7 +998,7 @@ PATCHBAY_LIBRARY=./demo-library patchbay-api</pre>
       $("#tab-image").disabled = !("image" in patches);
       if (!("audio" in patches) && "image" in patches) S.kind = "image";
       $("#err").textContent = "";
-      renderLevels(); setKind(S.kind);
+      renderLevels(); setKind(S.kind); loadBank();
     } catch (e) {
       $("#err").textContent = "⚠ " + (e.message === "401" || /token/i.test(e.message) ? "This server needs a token (⚙︎ top right)." : e.message);
     }

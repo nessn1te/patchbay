@@ -11,7 +11,8 @@ from patchbay.config import Settings
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(backend="mock", output_dir=tmp_path / "out", patch_dir=tmp_path / "patches")
+    return Settings(backend="mock", output_dir=tmp_path / "out", patch_dir=tmp_path / "patches",
+                    presets_file=tmp_path / "presets" / "mine.json")
 
 
 @pytest.fixture
