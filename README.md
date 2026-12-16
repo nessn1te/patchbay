@@ -81,7 +81,7 @@ the build config points at your own audio and Godot project.
 It works the same against the mock backend, so it demos on a laptop with no GPU. It's a single static file
 (`patchbay/web/index.html`, no build step) that only calls the public API.
 
-## Three pieces
+## The pieces
 
 ### 1. API service (`patchbay-api`)
 FastAPI app with an in-process job queue. Requests return `202` with a job id right away; one worker plays
@@ -179,6 +179,40 @@ First run on the 7-song Killing Chiron album (about 30 s on 4 CPU cores): 18.0 m
 every song within about 2 LU of target and at or under -0.9 dBTP. Why: training on one pass of each section
 instead of three choruses spends the GPU budget on new material.
 
+### 4. Cloud storage for takes (optional, off by default)
+Every finished take gets a small JSON **recipe** written next to it: model, patch name plus the exact
+weights version (the training run the patch points at and a short sha256 of its weight files), strength,
+requested seed and `seed_used`, caption, workflow, batch label, patchbay commit, time, and the original API
+request. With a bucket configured, the take and its recipe are also uploaded to **Cloudflare R2** (or any
+S3-compatible store) as each job finishes.
+
+Keys are built from the recipe, so the bucket browses like a session folder:
+```
+patchbay/audio/chiron-run2/2026-12-15/l6-snow_s777_str80_<job>.wav
+patchbay/audio/chiron-run2/2026-12-15/l6-snow_s777_str80_<job>.json
+```
+
+| Variable | What it is |
+|---|---|
+| `PATCHBAY_R2_BUCKET` | Bucket name. Nothing is uploaded unless this is set |
+| `PATCHBAY_R2_ACCOUNT_ID` | Cloudflare account id (or `PATCHBAY_R2_ENDPOINT` for any S3 endpoint) |
+| `PATCHBAY_R2_ACCESS_KEY_ID` · `PATCHBAY_R2_SECRET_ACCESS_KEY` | An R2 API token scoped to that one bucket |
+| `PATCHBAY_R2_PREFIX` | Top folder in the bucket, default `patchbay` |
+| `PATCHBAY_RUN_LABEL` | Optional text saved in every recipe, e.g. the batch file name |
+
+```bash
+pip install -e ".[api,storage]"
+patchbay-store check                                   # settings ok? (never prints secrets)
+patchbay-store upload beds/ --batch kaggle/batches/tune-2026-12-12.json   # a finished Colab batch, with beds.json
+patchbay-store ls snow                                 # find takes
+patchbay-store recipe <key>                            # how was this made?
+patchbay-store again <key> --api http://127.0.0.1:8000 # same request, pinned to the seed actually used
+```
+- An upload failure never fails a render: the take stays on disk and the job's `meta.storage.error` says why.
+- Keys go in environment variables only (Colab/Kaggle: the notebook's Secrets panel), never in the repo.
+- Big files: `upload_file` switches to multipart uploads on its own for large takes and video.
+- R2's free tier covers this use (10 GB stored a month, free egress).
+
 ## Run it
 
 **Laptop, no GPU (mock backend):**
@@ -198,11 +232,13 @@ GPU and runs the same demo client. Run it as "Save Version" so the takes persist
 **Media tools in Docker:** `STEMS_DIR=~/path/to/stems docker compose run --rm media prep /stems /out`
 
 ## Tests
-`pytest` (27 tests): bed library and Godot map reading, API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
+`pytest` (33 tests): bed library and Godot map reading, API validation and errors, same-seed reproducibility, the patch changing the sound, A/B
 seed sharing, queue limits and cancel, bearer-token auth, job records surviving a restart, an MCP client making
 beds through a live server, and the media pipeline finding the repeats in a synthetic `A B A C A` song and
 hitting its loudness target, the web UI page plus its caption preview, and the ComfyUI backend filling a saved workflow (patch and base)
-against a stand-in ComfyUI server in both local and Comfy Cloud modes.
+against a stand-in ComfyUI server in both local and Comfy Cloud modes, and cloud storage (off by default,
+recipe written locally, take + recipe uploaded to a mocked S3 bucket, upload failures not failing the take,
+batch-folder upload and search).
 
 ## Privacy
 LoRA weights, training data, songs and generated takes never go in this repo (`.gitignore` blocks

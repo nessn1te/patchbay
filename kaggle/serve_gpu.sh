@@ -36,7 +36,7 @@ else
   [ -n "$PYPROJ" ] || { echo "patchbay code not found under $INPUT_ROOT"; exit 1; }
   cp -r "$(dirname "$PYPROJ")" /root/patchbay
 fi
-uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[api,mcp]"
+uv pip install -q --python /root/ACE-Step-1.5/.venv/bin/python "/root/patchbay[api,mcp,storage]"
 
 # Patches: every folder under /kaggle/input with a final/ (Side-Step output) is linked by its folder
 # name (e.g. run1b, run2). "chiron" points at the newest kind: a PEFT LoRA (final/adapter) if there is one.

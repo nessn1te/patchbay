@@ -15,13 +15,16 @@ mcp = ["mcp>=2.3,<3", "httpx>=0.27"]
 # GPU backends. Install inside a CUDA box (Kaggle, Colab, a cloud GPU). ACE-Step itself is installed
 # from its repo (see kaggle/serve_gpu.sh); diffusers covers the SDXL image patch.
 image = ["torch", "diffusers>=0.30", "transformers", "accelerate", "peft", "safetensors"]
-dev = ["pytest>=8", "httpx>=0.27"]
+# Optional cloud storage of finished takes (Cloudflare R2 or any S3-compatible bucket).
+storage = ["boto3>=1.34"]
+dev = ["pytest>=8", "httpx>=0.27", "moto[s3]>=5"]
 
 [project.scripts]
 patchbay-api = "patchbay.api:main"
 patchbay-mcp = "patchbay.mcp_server:main"
 patchbay-media = "patchbay.media.cli:main"
 patchbay-library = "patchbay.library.build:main"
+patchbay-store = "patchbay.store_cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

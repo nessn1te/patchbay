@@ -20,6 +20,7 @@ from typing import Union
 
 from .backends import AudioSpec, Backend, ImageSpec
 from .models import Job, JobState
+from .storage import Store, build_recipe, write_local_recipe
 
 Spec = Union[AudioSpec, ImageSpec]
 
@@ -29,8 +30,11 @@ class QueueFull(RuntimeError):
 
 
 class JobQueue:
-    def __init__(self, backends: dict[str, Backend], output_dir: Path, max_queue: int = 32):
+    def __init__(self, backends: dict[str, Backend], output_dir: Path, max_queue: int = 32,
+                 store: Store | None | str = "env"):
         self.backends = backends
+        # Optional R2/S3 upload of every finished take (off unless PATCHBAY_R2_BUCKET is set).
+        self.store = Store.from_env() if store == "env" else store
         self.output_dir = output_dir
         self.jobs_dir = output_dir / "jobs"
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
@@ -138,9 +142,22 @@ class JobQueue:
                 fn = backend.generate_audio if job.kind == "audio" else backend.generate_image
                 job.meta = await asyncio.to_thread(fn, spec, out)
                 job.meta["spec"] = asdict(spec)
-                job.output_file, job.state = str(out), JobState.done
+                job.output_file, job.finished_at = str(out), time.time()
+                await self._archive(job, spec, backend, out)  # recipe + optional upload, before "done"
+                job.state = JobState.done
             except Exception as e:  # report the failure on the job instead of killing the worker
                 job.state, job.error = JobState.failed, f"{type(e).__name__}: {e}"
                 traceback.print_exc()
-            job.finished_at = time.time()
+            job.finished_at = job.finished_at or time.time()
             self._save(job)
+
+    async def _archive(self, job: Job, spec: Spec, backend: Backend, out: Path) -> None:
+        """Write the take's recipe JSON beside it and, when storage is on, upload both. Never fails the job."""
+        try:
+            recipe = build_recipe(job, spec, backend)
+            write_local_recipe(out, recipe)
+            if self.store is not None:
+                job.meta["storage"] = await asyncio.to_thread(self.store.put_take, out, recipe)
+        except Exception as e:
+            job.meta["storage"] = {"error": f"{type(e).__name__}: {e}"}
+            traceback.print_exc()
