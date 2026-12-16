@@ -20,12 +20,25 @@ echo "DATA=$DATA"
 cat > /root/build_json.py <<'PY'
 import csv, glob, json, os, sys
 DATA = sys.argv[1] + "/"
+# Ness's own words for each bed (what it's made from, what it does, the feel), Dec 16. They go into the
+# caption before the tempo, so the LoRA learns what each word sounds like in these beds.
+LABELS = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
 bk = {r["File"]: r for r in csv.DictReader(open(DATA + "key_bpm.csv"))}
+def cap_end(c):  # the trailing ", 93 BPM, E minor" part of the original caption
+    parts = c.split(", "); end = [p for p in parts[-2:] if p.endswith(("BPM", "minor", "major"))]
+    return "".join(", " + p for p in end)
 samples = []
 for wav in sorted(glob.glob(DATA + "l[1-7]-*-bed.wav")):  # the handmade beds only
     base = wav[:-4]; name = os.path.basename(wav)
     row = bk.get(name, {})
-    samples.append({"audio_path": wav, "filename": name, "caption": open(base + ".caption.txt").read().strip(),
+    cap = open(base + ".caption.txt").read().strip()
+    if name[:-4] in LABELS:
+        head, _, tail = cap.rpartition(", ")  # keep the tempo/key words at the end
+        while tail.endswith("BPM") or tail.endswith("minor") or tail.endswith("major"):
+            cap = head; head, _, tail = cap.rpartition(", ")
+        cap = cap + ", " + LABELS[name[:-4]] + cap_end(open(base + ".caption.txt").read().strip())
+    print(name, "->", cap)
+    samples.append({"audio_path": wav, "filename": name, "caption": cap,
         "lyrics": "[Instrumental]", "is_instrumental": True,
         "bpm": int(row["BPM"]) if row.get("BPM") else None, "keyscale": row.get("Key") or "", "timesignature": "4",
         "custom_tag": "ness nite", "labeled": True})
@@ -33,7 +46,8 @@ json.dump({"metadata": {"name": "chiron-beds", "custom_tag": "ness nite", "tag_p
            "num_samples": len(samples)}, "samples": samples}, open("/root/beds.json", "w"), indent=1)
 print(len(samples), "beds")
 PY
-uv run python /root/build_json.py "$DATA" || exit 1
+curl -sLo /root/run3_labels.json https://raw.githubusercontent.com/nessn1te/patchbay/album-beds/kaggle/run3_labels.json
+uv run python /root/build_json.py "$DATA" /root/run3_labels.json || exit 1
 echo "== preprocess $(date -u)"
 uv run python train.py fixed --checkpoint-dir ./checkpoints --model-variant acestep-v15-base \
   --preprocess --audio-dir "$DATA/" --dataset-json /root/beds.json \
